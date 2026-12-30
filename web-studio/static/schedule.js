@@ -22,10 +22,11 @@ function drawSchedule() {
   const seconds = iso === isoDay(now) ? now.getHours() * 3600 + now.getMinutes() * 60 : -1;
   const next = seconds < 0 ? -1 : rows.findIndex((r) => !r.hourly && r.at >= seconds);
   $('day-rows').replaceChildren(...(rows.length ? rows.map((r, i) => {
-    const row = el('li', {}, el('span', { className: 'at num', textContent: r.hourly ? `xx:${hms(r.at).slice(3)}` : hms(r.at) }), el('span', { className: 'tag small', textContent: r.tag }),
+    const row = el('li', {}, el('span', { className: 'at num', textContent: r.hourly ? `xx:${hms(r.at).slice(3)}` : hms(r.at) }), el('span', { className: 'tag small tone', textContent: r.tag }),
       el('div', { className: 'name' }, el('span', { textContent: r.title }), el('span', { className: 'dim small', textContent: [r.hourly && 'Every hour', r.sub, r.off && 'switched off'].filter(Boolean).join(', ') })),
       el('span', { className: 'dim num', textContent: r.length > 0 ? clock(r.length) : '' }),
       r.open ? el('button', { textContent: 'Open', 'aria-label': `Open ${r.title}`, onclick: () => { $('pl-kind').value = 'scheduled'; tab('view', 'playlists'); openPlaylist(r.open); } }) : null);
+    paint(row, { Playlist: 'list', Commercials: 'ads', Event: 'action' }[r.tag]);
     row.classList.toggle('off', Boolean(r.off));
     row.classList.toggle('above', i === next);
     return row;

@@ -134,7 +134,7 @@ try:
         button("Record", exact=True).click(); button("Start recording").click(); expect(page.locator("#voice-note")).to_contain_text("Recording"); time.sleep(1.5); page.locator("#voice-go").click(); expect(page.locator("#voice-audio")).to_be_visible()
         until("recorded about 1.5 s", lambda: 1 < page.evaluate("document.getElementById('voice-audio').duration") < 3); assert len(mocked()["log"]) == talks
         button("Play it next").click(); until("voice link plays next", lambda: order()[0].startswith("Voice ")); assert page.evaluate("sound.stream === null"); print("ok    the microphone is closed again")
-        page.get_by_role("tab", name="Station").click(); shot("studio")
+        page.get_by_role("tab", name="Station").click(); page.evaluate("scrollTo(0, 0)"); shot("studio")
         page.set_viewport_size(dict(width=390, height=844)); shot("phone")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390; print("ok    fits a phone")
         page.set_viewport_size(dict(width=1440, height=900))
@@ -200,6 +200,11 @@ try:
         with page.expect_download() as d: page.click("#so-export")
         assert d.value.suggested_filename.endswith(".csv"); print("ok    export")
 
+        # Help and colours
+        see("Help"); expect(page.locator("#guide h1")).to_have_text("User guide"); page.locator("#guide-index").get_by_role("button", name="Playlists", exact=True).click(); expect(page.locator("#guide h2", has_text="Playlists")).to_be_in_viewport(); assert "**" not in page.locator("#guide").inner_text(); shot("help"); print("ok    user guide")
+        see("On air"); page.get_by_role("tab", name="Station").click(); button("Ocean").click(); assert page.evaluate("document.documentElement.dataset.look") == "ocean"; page.evaluate("scrollTo(0, 0)"); shot("ocean"); button("Night").click(); assert page.evaluate("document.documentElement.dataset.look") == "night"
+        page.select_option("#kind", "songs"); page.fill("#search", ""); expect(page.locator("#library li")).to_have_count(4)
+        assert page.evaluate("[...document.querySelectorAll('#library li')].every((r) => r.dataset.tone)") and len(set(page.evaluate("[...document.querySelectorAll('#library li')].map((r) => r.dataset.tone)"))) > 1; print("ok    colours by style, and looks")
         # The RT One window
         see("RT One window"); expect(page.frame_locator("#desk-frame iframe").locator("p")).to_have_text("desk"); until("RT One's own window opens inside", lambda: any(f.title() == "desk up" for f in page.frames if "/desk/" in f.url))
         page.evaluate("mine.version = 'old'; checkVersion()"); expect(page.locator("#newer")).to_be_visible(); page.evaluate("mine.version = ''; checkVersion()"); expect(page.locator("#newer")).to_be_hidden(); print("ok    says when a newer version is ready")
@@ -208,7 +213,7 @@ try:
         see("Schedule"); page.fill("#day", "2027-01-04"); expect(page.locator("#day-name")).to_contain_text("4 January 2027")
         day = page.locator("#day-rows li"); expect(day).to_have_count(6); expect(day.nth(0)).to_contain_text("Every hour"); expect(day.nth(2)).to_contain_text("Breakfast"); shot("schedule")
         page.click("#day-back"); expect(page.locator("#day-rows")).not_to_contain_text("Breakfast"); expect(page.locator("#day-rows")).not_to_contain_text("Jingle hour"); print("ok    schedule by day")
-        for v in ("Playlists", "Songs", "Schedule", "RT One window", "On air"):
+        for v in ("Playlists", "Songs", "Schedule", "RT One window", "Help", "On air"):
             page.set_viewport_size(dict(width=390, height=844)); see(v); assert page.evaluate("document.documentElement.scrollWidth") <= 390, v
         print("ok    every screen fits a phone"); page.set_viewport_size(dict(width=1440, height=900))
 

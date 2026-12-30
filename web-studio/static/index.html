@@ -32,6 +32,7 @@
         <button role="tab" data-tab="schedule">Schedule</button>
         <button role="tab" data-tab="desk" id="desk-tab" hidden>RT One window</button>
         <button role="tab" data-tab="news">News <span id="news-count" class="tag amber" hidden></span></button>
+        <button role="tab" data-tab="help">Help</button>
       </nav>
       <span class="grow"></span>
       <span id="encoders" class="tag" hidden></span>
@@ -46,7 +47,7 @@
 
     <div data-panel="air">
 
-    <section class="deck" aria-label="On air">
+    <section class="deck" id="deck" aria-label="On air">
       <div class="now">
         <div class="what">
           <p id="now-artist" class="dim"></p>
@@ -91,7 +92,7 @@
     </section>
 
     <div class="columns">
-      <section class="panel" aria-label="Queue">
+      <section class="panel queue" aria-label="Queue">
         <div class="tabs" role="tablist" data-tabs="left">
           <button role="tab" data-tab="queue">Queue <span id="queue-count" class="num"></span></button>
           <button role="tab" data-tab="played">Played</button>
@@ -102,7 +103,7 @@
         <div data-panel="played" hidden><ol id="played" class="rows"></ol></div>
       </section>
 
-      <section class="panel" aria-label="Studio tools">
+      <section class="panel library" aria-label="Library">
         <div class="tabs"><h2 class="heading">Library</h2></div>
         <div>
           <div class="filters">
@@ -116,7 +117,7 @@
         </div>
       </section>
 
-      <section class="panel" aria-label="Station, sound and messages">
+      <section class="panel station" aria-label="Station, sound and messages">
         <div class="tabs" role="tablist" data-tabs="right">
           <button role="tab" data-tab="station">Station</button>
           <button role="tab" data-tab="mic">Sound and mic</button>
@@ -129,6 +130,8 @@
           <div id="switches"></div>
           <h3>Status</h3>
           <dl id="facts" class="facts"></dl>
+          <h3>Colours</h3>
+          <div id="looks" class="group line" role="group" aria-label="Colours"></div>
           <div id="actions-box" hidden>
             <h3>Your action sets</h3>
             <p class="dim small">Made in RT One, under Configuration, Actions. They run at once.</p>
@@ -316,6 +319,11 @@
         </form>
       </section>
     </div>
+
+    <div data-panel="help" class="work help" hidden>
+      <nav class="panel" aria-label="Contents"><ol id="guide-index" class="rows"></ol></nav>
+      <article id="guide" class="panel pad guide"></article>
+    </div>
   </div>
 
   <dialog id="voice"><form method="dialog">
@@ -369,12 +377,14 @@
   <dialog id="ask"><form method="dialog"><p id="ask-text"></p><div class="line"><button value="no" autofocus>Cancel</button><button value="yes" class="danger" id="ask-yes">Yes</button></div></form></dialog>
   <p id="toast" role="status" hidden></p>
   <script src="/english.js"></script>
+  <script src="/colours.js"></script>
   <script src="/studio.js"></script>
   <script src="/voice.js"></script>
   <script src="/playlists.js"></script>
   <script src="/songs.js"></script>
   <script src="/schedule.js"></script>
   <script src="/news.js"></script>
+  <script src="/help.js"></script>
   <script src="/start.js"></script>
 </body>
 </html>

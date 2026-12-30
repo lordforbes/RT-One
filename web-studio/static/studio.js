@@ -222,7 +222,7 @@ function once(name, value, draw) {
   draw();
 }
 
-const nameOf = (it) => el('div', { className: 'name' }, el('span', { textContent: it.title || 'Untitled' }), it.artist ? el('span', { className: 'dim small', textContent: it.artist }) : null);
+const nameOf = (it) => el('div', { className: 'name' }, el('span', { textContent: it.title || 'Untitled' }), it.artist || it.style ? el('span', { className: 'dim small' }, it.artist || '', it.style ? el('b', { className: 'style', textContent: `${it.artist ? '  ' : ''}${named(it.style)}` }) : null) : null);
 const empty = (msg) => el('li', { className: 'empty', textContent: msg });
 
 function drawAir() {
@@ -242,6 +242,8 @@ function drawAir() {
   text('next-playlist', s.next_playlist || '–');
   text('next-ad', s.next_ad || '–');
   text('next-event', s.next_event || '–');
+  paint($('deck'), toneOf(s.current));
+  $('deck').classList.toggle('playing', Boolean(s.current) && !s.paused);
   drawTimes();
 
   const queue = s.queue || [];
@@ -251,24 +253,25 @@ function drawAir() {
   text('queue-note', !state.me?.live ? 'Your account can only view the queue. In RT One, allow it to go live to change this.' : s.block ? 'The queue is locked.' : '');
   show('queue-note', !can);
   const sortable = can && link.open;
-  if (queueDrag.from < 0) once('queue', [queue.map((i) => [i.uid, i.title, i.artist, Math.round(i.duration), Math.round(i.intro || 0), i.time_label]), total, can, sortable], () => {
-    const rows = queue.map((it, i) => sortQueue(sortable, i, el('li', {},
+  if (queueDrag.from < 0) once('queue', [queue.map((i) => [i.uid, i.title, i.artist, Math.round(i.duration), Math.round(i.intro || 0), i.time_label, toneOf(i)]), total, can, sortable], () => {
+    const rows = queue.map((it, i) => sortQueue(sortable, i, paint(el('li', {},
       el('span', { className: 'at num', textContent: (it.time_label || '').slice(0, 5) }),
+      LABELS[it.kind] ? el('span', { className: 'tag small tone', textContent: LABELS[it.kind] }) : null,
       nameOf(it),
       el('span', { className: 'length num' }, el('span', { className: 'dim', textContent: it.duration > 0 ? clock(it.duration) : '' }),
         it.intro >= 1 && ['Song', 'Jingle', 'File'].includes(it.kind) ? el('span', { className: 'cue small', textContent: `Intro ${Math.round(it.intro)}s` }) : null),
       can ? el('span', { className: 'act' },
         sortable && i ? el('button', { textContent: '↑', 'aria-label': `Move ${it.title} up`, onclick: () => moveInQueue(i, i - 1) }) : null,
         sortable && i < Math.min(queue.length, link.rows.length) - 1 ? el('button', { textContent: '↓', 'aria-label': `Move ${it.title} down`, onclick: () => moveInQueue(i, i + 1) }) : null,
-        i ? el('button', { textContent: 'Play next', onclick: () => queueDo({ action: 'move_top', uid: it.uid }, 'Moved to play next') }) : null,
-        el('button', { textContent: 'Remove', 'aria-label': `Remove ${it.title}`, onclick: (ev) => removeRow(ev.currentTarget, it.uid) })) : null)));
+        i ? el('button', { className: 'go', textContent: 'Play next', onclick: () => queueDo({ action: 'move_top', uid: it.uid }, 'Moved to play next') }) : null,
+        removeButton(it)) : null), toneOf(it))));
     if (total > queue.length) rows.push(empty(`and ${total - queue.length} more in RT One`));
     $('queue').replaceChildren(...(rows.length ? rows : [empty('The queue is empty. Add songs from the library.')]));
   });
 
   const past = s.history || [];
-  once('played', past.map((i) => [i.time_label, i.title]), () => {
-    $('played').replaceChildren(...(past.length ? past.map((it) => el('li', {}, el('span', { className: 'at num', textContent: (it.time_label || '').slice(0, 5) }), nameOf(it))) : [empty('Nothing has aired yet.')]));
+  once('played', past.map((i) => [i.time_label, i.title, toneOf(i)]), () => {
+    $('played').replaceChildren(...(past.length ? past.map((it) => paint(el('li', {}, el('span', { className: 'at num', textContent: (it.time_label || '').slice(0, 5) }), nameOf(it)), toneOf(it))) : [empty('Nothing has aired yet.')]));
   });
   drawControls();
 }
@@ -327,16 +330,19 @@ async function queueDo(body, done) {
 }
 
 /** The first click asks, the second one removes. */
-function removeRow(btn, uid) {
-  if (btn.dataset.sure) return void queueDo({ action: 'remove', uid }, 'Removed from the queue');
-  btn.dataset.sure = '1';
-  btn.textContent = 'Sure?';
-  btn.classList.add('danger');
-  setTimeout(() => {
-    delete btn.dataset.sure;
-    btn.textContent = 'Remove';
-    btn.classList.remove('danger');
-  }, 3000);
+/** The second click counts even if the queue was redrawn after the first. */
+const sure = { uid: null, until: 0 };
+function removeButton(it) {
+  const b = el('button', { textContent: 'Remove', 'aria-label': `Remove ${it.title}` });
+  const asking = () => sure.uid === it.uid && performance.now() < sure.until;
+  const face = () => { b.textContent = asking() ? 'Sure?' : 'Remove'; b.classList.toggle('danger', asking()); b.setAttribute('aria-label', `${asking() ? 'Sure? ' : ''}Remove ${it.title}`); if (asking()) setTimeout(face, sure.until - performance.now() + 20); };
+  b.addEventListener('click', () => {
+    if (asking()) { sure.uid = null; face(); return queueDo({ action: 'remove', uid: it.uid }, 'Removed from the queue'); }
+    Object.assign(sure, { uid: it.uid, until: performance.now() + 3000 });
+    face();
+  });
+  face();
+  return b;
 }
 
 // ------------------------------------------------------------------ library
@@ -415,23 +421,24 @@ async function loadLibrary() {
   try {
     const cat = await get('/api/catalog');
     state.cat = cat;
+    learnTones(cat);
     state.base.songs = (cat.songs || []).map((s) => ({
-      audio: `${s.id}`, title: s.title, artist: [s.artist, s.year > 0 ? s.year : ''].filter(Boolean).join(', '), duration: s.duration, enabled: s.enabled !== false,
+      style: s.genre, tone: styleTone(s.genre), audio: `${s.id}`, title: s.title, artist: [s.artist, s.year > 0 ? s.year : ''].filter(Boolean).join(', '), duration: s.duration, enabled: s.enabled !== false,
       groups: [s.genre, s.style, s.genre3].map((g) => (g || '').trim()).filter(Boolean),
       find: plain([s.artist, s.title, s.album, s.genre, s.style, s.genre3].join(' ')),
       item: { kind: 'Song', song_id: s.id, title: s.artist ? `${s.artist} - ${s.title}` : s.title }, marks: s.marks,
     }));
     state.base.jingles = (cat.jingles || []).map((j) => ({
-      audio: `j${j.id}`, title: j.title, artist: [j.family, j.group].filter(Boolean).join(', '), duration: j.duration, enabled: j.enabled !== false,
+      tone: 'jingle', audio: `j${j.id}`, title: j.title, artist: [j.family, j.group].filter(Boolean).join(', '), duration: j.duration, enabled: j.enabled !== false,
       groups: [(j.group || '').trim()].filter(Boolean),
       find: plain([j.title, j.family, j.group].join(' ')),
       item: { kind: 'Jingle', title: j.title, path: j.path, marks: j.marks, fade_out: j.fade_out, volume: j.volume, note: j.group, lufs: j.lufs, peak: j.peak },
     }));
     state.base.lists = (cat.playlists || []).filter((p) => p.kind !== 'trashed').map((p) => ({
-      list: p.id, title: p.title || 'Untitled', artist: `${KINDS[p.kind] || p.kind}, ${p.item_count} items`, duration: p.duration, enabled: true, groups: [KINDS[p.kind] || p.kind], find: plain(p.title),
+      tone: 'list', list: p.id, title: p.title || 'Untitled', artist: `${KINDS[p.kind] || p.kind}, ${p.item_count} items`, duration: p.duration, enabled: true, groups: [KINDS[p.kind] || p.kind], find: plain(p.title),
     }));
     state.base.breaks = (cat.sequences || []).map((q) => ({
-      title: `${hms(q.time)}  ${q.title}`, artist: `${q.spots} ${q.spots === 1 ? 'spot' : 'spots'}`, duration: q.duration, enabled: q.enabled, groups: [], find: plain(`${hms(q.time)} ${q.title} ${q.comment}`),
+      tone: 'ads', title: `${hms(q.time)}  ${q.title}`, artist: `${q.spots} ${q.spots === 1 ? 'spot' : 'spots'}`, duration: q.duration, enabled: q.enabled, groups: [], find: plain(`${hms(q.time)} ${q.title} ${q.comment}`),
       append: true, item: { kind: 'SequenceMarker', sequence_id: q.id, title: q.title },
     }));
     drawGroups();
@@ -467,13 +474,14 @@ function drawLibrary() {
       nameOf(s),
       el('span', { className: 'dim num', textContent: s.duration > 0 ? clock(s.duration) : '' }),
       !can ? null : s.list ? el('span', { className: 'act' },
-        el('button', { textContent: 'Play next', onclick: () => control('load_top', { id: s.list }, `${s.title}: loaded to play next`) }),
+        el('button', { className: 'go', textContent: 'Play next', onclick: () => control('load_top', { id: s.list }, `${s.title}: loaded to play next`) }),
         el('button', { textContent: 'Add to end', onclick: () => control('load', { id: s.list }, `${s.title}: added to the end`) }),
         el('button', { textContent: 'Replace queue', onclick: () => replaceQueue(s) })) : s.append ? el('span', { className: 'act' },
         // Only the live link fills a break with its spots.
         el('button', { textContent: 'Add to end', onclick: () => control('append', { items: [s.item] }, 'Commercials added to the end') })) : el('span', { className: 'act' },
-        el('button', { textContent: 'Play next', onclick: () => queueDo({ action: 'insert', at: 0, items: [s.item] }, 'Added to play next') }),
+        el('button', { className: 'go', textContent: 'Play next', onclick: () => queueDo({ action: 'insert', at: 0, items: [s.item] }, 'Added to play next') }),
         el('button', { textContent: 'Add to end', onclick: () => queueDo({ action: 'insert', at: END, items: [s.item] }, 'Added to the end') })));
+    paint(row, s.tone);
     if (!s.enabled) { row.classList.add('off'); row.title = 'Disabled in RT One'; }
     return row;
   }) : [empty(state.base[kind].length ? 'Nothing matches. Try fewer words.' : `RT One has no ${noun[1]} yet.`)]));

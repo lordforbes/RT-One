@@ -22,7 +22,7 @@ from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent / "static"
 NOVNC = Path(os.environ.get("STUDIO_NOVNC", "/usr/share/novnc"))
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".md": "text/plain; charset=utf-8"}
 DESK_TYPES = {**TYPES, ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".oga": "audio/ogg", ".woff": "font/woff", ".ttf": "font/ttf"}
 HEAD_LIMIT = 64 * 1024
 CSP = ("default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; "

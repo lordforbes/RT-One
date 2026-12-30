@@ -159,7 +159,7 @@ function drawItems() {
   const rows = p.items.map((it, i) => {
     const row = el('li', { draggable: !ro, tabIndex: ro ? -1 : 0, onclick: () => { if (!ro) selectItem(i); } },
       timed ? el('span', { className: 'at num', textContent: hms(at % 86400) }) : null,
-      LABELS[it.kind] ? el('span', { className: 'tag small', textContent: LABELS[it.kind] }) : null,
+      LABELS[it.kind] ? el('span', { className: 'tag small tone', textContent: LABELS[it.kind] }) : null,
       el('div', { className: 'name' }, el('span', { textContent: shownTitle(it) }), it.rule ? el('span', { className: 'cue small', textContent: `${it.song_id || it.path ? 'Drawn from' : 'Random'}: ${ruleText(it.rule)}` }) : null),
       el('span', { className: 'dim num', textContent: lengthOf(it) ? clock(lengthOf(it)) : '' }),
       ro ? null : el('span', { className: 'act' },
@@ -167,6 +167,7 @@ function drawItems() {
         el('button', { textContent: '↑', 'aria-label': 'Move up', disabled: !i, onclick: (ev) => { ev.stopPropagation(); moveItem(i, i - 1); } }),
         el('button', { textContent: '↓', 'aria-label': 'Move down', disabled: i === p.items.length - 1, onclick: (ev) => { ev.stopPropagation(); moveItem(i, i + 1); } }),
         el('button', { textContent: 'Remove', onclick: (ev) => { ev.stopPropagation(); p.items.splice(i, 1); untrackSlots(); if (pl.at >= i) pl.at--; drawItems(); } })));
+    paint(row, KIND_TONES[it.kind] || styleTone(tones.songs.get(it.song_id)) || (it.rule ? 'list' : ''));
     row.setAttribute('aria-current', i === pl.at && !ro);
     row.addEventListener('dragstart', (ev) => { pl.dragging = i; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(i)); });
     row.addEventListener('dragover', (ev) => { if (pl.dragging >= 0) { ev.preventDefault(); row.classList.add(i > pl.dragging ? 'below' : 'above'); } });

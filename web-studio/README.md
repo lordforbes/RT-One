@@ -15,6 +15,8 @@ What each person can do follows the permissions of their account in RT One. RT O
 
 RT One's server replies in French whatever language its window uses. `static/english.js` puts those replies into English.
 
+The [user guide](static/guide.md) covers day-to-day use. The studio shows it under **Help**.
+
 ## Install
 
 Set up RT One with [`deploy/linux-server`](../deploy/linux-server/README.md) first, then:
