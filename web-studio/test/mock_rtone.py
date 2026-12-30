@@ -62,7 +62,7 @@ keep(dict(title="Hour clock", kind="Template", items=[dict(kind="Comment", title
 def catalog():
     size = lambda p: sum(i["marks"]["end"] - i["marks"]["start"] for i in p["items"])
     return dict(songs=[dict(x) for x in SHEETS.values()], jingles=JINGLES, sequences=SEQS, events=EVENTS, ext_streams=[], categories=["Hits", "Gold"], genres=["Pop", "Rock", "Funk"], languages=["English", "French"],
-                act=dict(encoders=[], sets=[[5, "Start the news stream"]]),
+                act=dict(encoders=[], sets=[[5, "Start the news stream"], [901, "Studio: Encoders on"], [902, "Studio: Encoders off"]]),
                 playlists=[dict(id=p["id"], title=p["title"], kind=p["kind"].lower(), days=p["days"], start_minute=p["start_minute"], start_second=p["start_second"], start_date=p["start_date"], end_date=p["end_date"],
                                 item_count=len(p["items"]), duration=size(p), rev=p["rev"], locked_by=LOCKS.get(p["id"]), nonstop=False, updated_at="") for p in LISTS.values()])
 
@@ -192,9 +192,9 @@ async def ws(headers, reader, writer):
             send(b"\x12" + adpcm([int(6000 * math.sin((n + i) * 2 * math.pi * 440 / 48000)) for i in range(960)], st))
             n += 960
             if n % 9600 == 0: send(b"\x0c" + json.dumps(status()).encode())
-            now = (len(S["queue"]), S["note_no"])
+            now = ([q["uid"] for q in S["queue"]], S["note_no"])
             if now != seen:
-                send(b"\x0e" + json.dumps(dict(note=S["note"], note_no=S["note_no"])).encode()); seen = now
+                send(b"\x0e" + json.dumps(dict(note=S["note"], note_no=S["note_no"], ack=S.get("ack", 0), ids=[], items=S["queue"][:20])).encode()); seen = now
             await writer.drain()
             await asyncio.sleep(.02)
     task = asyncio.create_task(feed())
@@ -207,6 +207,11 @@ async def ws(headers, reader, writer):
             elif d[0] == 2: S["talk"] = d[1] == 1; S["log"].append(f"talk {d[1]}")
             elif d[0] in (3, 6): advance(); S["log"].append(f"next {d[0]}")
             elif d[0] == 4: send(b"\x0b" + d[1:9] + struct.pack("<I", 20))
+            elif d[0] == 7:
+                e = json.loads(d[1:]); S["ack"] = e["seq"]
+                if S["flags"]["block"]: say("La playlist est verrouillée (« Bloc ») : rien n'a été changé"); continue
+                by = {q["uid"]: q for q in S["queue"]}; moved = [by[r["uid"]] for r in e["rows"] if r["uid"] in by]
+                S["queue"] = moved + [q for q in S["queue"] if q["uid"] not in e["base"]]
             elif d[0] == 8:
                 c = json.loads(d[1:]); S["log"].append(f"{c['what']} {c['on']}")
                 key = {"pause": "paused", "auto": "automatic"}.get(c["what"], c["what"])
@@ -236,7 +241,7 @@ async def handle(reader, writer):
         raw = await reader.readexactly(int(h.get("content-length") or 0))
         body = json.loads(raw) if raw and "library/add" not in path and "voicetracks" not in path else {}
         code, kind, out = 200, "application/json", {}
-        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]], paths=[q.get("path") for q in S["queue"]], voice=VOICE, lists=list(LISTS.values()), songs=list(SHEETS.values()), locks=list(LOCKS), runs=RUNS)
+        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]], paths=[q.get("path") for q in S["queue"]], files=VOICE, lists=list(LISTS.values()), songs=list(SHEETS.values()), locks=list(LOCKS), runs=RUNS)
         elif path == "/test/lock": LOCKS[body["id"]] = "Anna"
         elif path == "/test/next": advance()
         elif path == "/test/touch": keep(LISTS[body["id"]])
@@ -256,6 +261,7 @@ async def handle(reader, writer):
         elif path == "/api/session": out = dict(session="Session ok")
         elif path == "/api/air": out = air()
         elif path == "/api/catalog": out = catalog()
+        elif path == "/api/audio/4": code, out = 404, dict(error="Old Reel.mp3 : il est introuvable sur le PC de RT One")
         elif path.startswith("/api/audio/"): kind, out = "audio/wav", beep()
         elif path.startswith("/api/chat") and method == "POST": S["chat"].append(dict(id=len(S["chat"]) + 1, **{"from": "test", "time": "09:01", "text": body["text"]}))
         elif path.startswith("/api/chat"): out = dict(last_id=len(S["chat"]), messages=[m for m in S["chat"] if m["id"] > int(path.split("=")[1])])

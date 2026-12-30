@@ -12,7 +12,7 @@ $('so-table').tHead.rows[0].append(el('th'), ...COLUMNS.map(([k, label]) => el('
 } }))), el('th'));
 
 const fill = (id, first, list, value = $(id).value) => {
-  $(id).replaceChildren(...(first === null ? [] : [el('option', { value: '', textContent: first })]), ...list.map((x) => el('option', { value: x, textContent: x })));
+  $(id).replaceChildren(...(first === null ? [] : [el('option', { value: '', textContent: first })]), ...list.map((x) => el('option', { value: x, textContent: named(x) })));
   $(id).value = list.includes(value) ? value : first === null ? list[0] || '' : '';
 };
 
@@ -27,7 +27,7 @@ function drawSongs() {
   for (const b of $('so-table').querySelectorAll('[data-sort]')) b.closest('th').setAttribute('aria-sort', b.dataset.sort === k ? (songs.down ? 'descending' : 'ascending') : 'none');
   text('so-count', `${list.length} ${list.length === 1 ? 'song' : 'songs'}${list.length > 300 ? ', showing the first 300. Search to narrow it down' : ''}`);
   $('so-table').tBodies[0].replaceChildren(...list.slice(0, 300).map((s) => {
-    const cell = (k2) => (k2 === 'duration' ? clock(s.duration) : k2 === 'last_play' ? (s.last_play ? new Date(s.last_play * 1000).toLocaleDateString('en-GB') : 'Never') : k2 === 'year' ? s.year || '' : s[k2]);
+    const cell = (k2) => (k2 === 'duration' ? clock(s.duration) : k2 === 'last_play' ? (s.last_play ? new Date(s.last_play * 1000).toLocaleDateString('en-GB') : 'Never') : k2 === 'year' ? s.year || '' : k2 === 'category' || k2 === 'genre' ? named(s[k2]) : s[k2]);
     const row = el('tr', {}, el('td', {}, previewButton({ audio: `${s.id}`, title: s.title })), ...COLUMNS.map(([c]) => el('td', { textContent: cell(c), className: ['year', 'rating', 'duration', 'last_play'].includes(c) ? 'num' : '' })),
       el('td', {}, el('button', { textContent: maySongs('edit') ? 'Edit' : 'Details', 'aria-label': `Details of ${s.title}`, onclick: () => openSheet(s.id) })));
     if (!s.enabled) { row.className = 'off'; row.title = 'Disabled'; }
@@ -69,7 +69,7 @@ async function openSheet(id) {
     let input;
     if (Array.isArray(state.cat[type])) {
       const list = [...new Set([...(type === 'genres' ? [''] : []), ...state.cat[type], s[k]])].filter((x) => x || type === 'genres');
-      input = el('select', { onchange: () => { s[k] = input.value; } }, ...list.map((x) => el('option', { value: x, textContent: x || 'None' })));
+      input = el('select', { onchange: () => { s[k] = input.value; } }, ...list.map((x) => el('option', { value: x, textContent: named(x) || 'None' })));
       input.value = s[k];
     } else if (type === 'checkbox') return checkbox(label, s[k], (on) => { s[k] = on; });
     else {

@@ -30,6 +30,7 @@
         <button role="tab" data-tab="playlists">Playlists</button>
         <button role="tab" data-tab="songs">Songs</button>
         <button role="tab" data-tab="schedule">Schedule</button>
+        <button role="tab" data-tab="desk" id="desk-tab" hidden>RT One window</button>
         <button role="tab" data-tab="news">News <span id="news-count" class="tag amber" hidden></span></button>
       </nav>
       <span class="grow"></span>
@@ -41,6 +42,7 @@
     </header>
     <p id="offline" class="alert wide" role="alert" hidden></p>
     <p id="alerts" class="note" hidden></p>
+    <p id="newer" class="note" hidden>A newer version of the web studio is ready. <button id="reload-page">Reload</button></p>
 
     <div data-panel="air">
 
@@ -101,14 +103,8 @@
       </section>
 
       <section class="panel" aria-label="Studio tools">
-        <div class="tabs" role="tablist" data-tabs="right">
-          <button role="tab" data-tab="library">Library</button>
-          <button role="tab" data-tab="actions" id="actions-tab" hidden>Actions</button>
-          <button role="tab" data-tab="mic">Sound and mic</button>
-          <button role="tab" data-tab="chat">Messages <span id="unread" class="tag red" hidden></span></button>
-        </div>
-
-        <div data-panel="library">
+        <div class="tabs"><h2 class="heading">Library</h2></div>
+        <div>
           <div class="filters">
             <select id="kind" aria-label="What to show"><option value="songs">Songs</option><option value="jingles">Jingles</option><option value="lists">Playlists</option><option value="breaks">Commercials</option></select>
             <input id="search" type="search" placeholder="Search title, artist, album" aria-label="Search the library">
@@ -118,10 +114,26 @@
           <p id="lib-count" class="dim small"></p>
           <ol id="library" class="rows"></ol>
         </div>
+      </section>
 
-        <div data-panel="actions" hidden class="pad">
-          <p class="dim small">Action sets made in RT One. They run straight after the current item.</p>
-          <div id="actions" class="group line"></div>
+      <section class="panel" aria-label="Station, sound and messages">
+        <div class="tabs" role="tablist" data-tabs="right">
+          <button role="tab" data-tab="station">Station</button>
+          <button role="tab" data-tab="mic">Sound and mic</button>
+          <button role="tab" data-tab="chat">Messages <span id="unread" class="tag red" hidden></span></button>
+        </div>
+
+        <div data-panel="station" class="pad">
+          <h3>Switches</h3>
+          <p id="switch-note" class="dim small"></p>
+          <div id="switches"></div>
+          <h3>Status</h3>
+          <dl id="facts" class="facts"></dl>
+          <div id="actions-box" hidden>
+            <h3>Your action sets</h3>
+            <p class="dim small">Made in RT One, under Configuration, Actions. They run at once.</p>
+            <div id="actions" class="group line"></div>
+          </div>
         </div>
 
         <div data-panel="mic" hidden class="pad">
@@ -144,6 +156,9 @@
           <label class="check"><input id="noise" type="checkbox"> Reduce background noise</label>
           <button id="talk" class="talk" disabled aria-pressed="false">Talk on air</button>
           <button id="talk-next" disabled>Stop talking and play next</button>
+          <h3>Record a voice link</h3>
+          <p class="dim small">Record now, listen back, then play it next on air.</p>
+          <button id="record-air">Record</button>
           <p id="live-note" class="alert" role="alert" hidden></p>
           <p id="latency" class="dim small num"></p>
         </div>
@@ -205,6 +220,7 @@
           <button id="pick-random">Random song</button>
           <button id="pick-jingle">Random jingle</button>
           <button id="pick-note">Note</button>
+          <button id="pick-voice">Record voice</button>
         </div>
         <p id="pick-where" class="dim small pad-x"></p>
         <ol id="pick-list" class="rows tall"></ol>
@@ -241,6 +257,11 @@
         <ol id="day-rows" class="rows tall"></ol>
         <p class="dim small pad">Commercials and events are set up in the RT One window. RT One doesn't allow them to be edited remotely.</p>
       </section>
+    </div>
+
+    <div data-panel="desk" class="desk" hidden>
+      <p class="dim small">The complete RT One program: commercials, events, encoders, cart wall, mix editor and settings. Sign in with the server account <strong>rtone</strong>, not your studio account.</p>
+      <div id="desk-frame"></div>
     </div>
 
     <div data-panel="news" class="work news" hidden>
@@ -297,6 +318,14 @@
     </div>
   </div>
 
+  <dialog id="voice"><form method="dialog">
+    <h3>Record a voice link</h3>
+    <div class="vu" aria-hidden="true"><div id="voice-vu"></div></div>
+    <p id="voice-note" class="dim" role="status">Ready to record. Nothing goes on air.</p>
+    <audio id="voice-audio" controls hidden></audio>
+    <div class="line"><button type="button" id="voice-go" class="primary">Start recording</button><span class="grow"></span><button value="no">Cancel</button><button type="button" id="voice-use" disabled>Use it</button></div>
+  </form></dialog>
+
   <dialog id="random" class="roomy"><form method="dialog">
     <h3 id="random-head">Random song</h3>
     <p class="dim small">RT One picks a song that fits, following its rotation rules.</p>
@@ -339,7 +368,9 @@
 
   <dialog id="ask"><form method="dialog"><p id="ask-text"></p><div class="line"><button value="no" autofocus>Cancel</button><button value="yes" class="danger" id="ask-yes">Yes</button></div></form></dialog>
   <p id="toast" role="status" hidden></p>
+  <script src="/english.js"></script>
   <script src="/studio.js"></script>
+  <script src="/voice.js"></script>
   <script src="/playlists.js"></script>
   <script src="/songs.js"></script>
   <script src="/schedule.js"></script>

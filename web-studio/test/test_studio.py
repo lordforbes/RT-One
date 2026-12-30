@@ -10,7 +10,8 @@ SHOTS = os.environ.get("SHOTS")
 tmp = tempfile.mkdtemp()
 crt, key = f"{tmp}/c", f"{tmp}/k"
 subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-keyout", key, "-out", crt], check=True, capture_output=True)
-env = dict(os.environ, STUDIO_PORT=str(PORT), STUDIO_BIND="127.0.0.1", STUDIO_CERT=crt, STUDIO_KEY=key, STUDIO_RTONE=f"127.0.0.1:{MOCK}")
+(novnc := Path(tmp) / "novnc" / "app").mkdir(parents=True); (novnc.parent / "vnc.html").write_text("<!doctype html><title>desk</title><script src='app/ui.js'></script><p>desk"); (novnc / "ui.js").write_text("document.title='desk up'"); (novnc / "secret.pl").write_text("x")
+env = dict(os.environ, STUDIO_NOVNC=str(novnc.parent), STUDIO_PORT=str(PORT), STUDIO_BIND="127.0.0.1", STUDIO_CERT=crt, STUDIO_KEY=key, STUDIO_RTONE=f"127.0.0.1:{MOCK}")
 studio = subprocess.Popen([sys.executable, HERE.parent / "server.py"], env=env)
 mock = subprocess.Popen([sys.executable, HERE / "mock_rtone.py", crt, key, str(MOCK)])
 loose = ssl._create_unverified_context()
@@ -44,11 +45,12 @@ try:
     # The server on its own
     assert "301" in (r := raw(b"GET /x HTTP/1.1\r\nHost: radio:8443\r\n\r\n", tls=False)) and "Location: https://radio:8443/x\r\n" in r
     assert " 400 " in raw(b"GET / HTTP/1.1\r\nHost: a/b\r\n\r\n", tls=False)
-    for bad in ("/../server.py", "/server.py", "/%2e%2e/server.py", "/test/state", "//etc/passwd"):
+    for bad in ("/../server.py", "/server.py", "/%2e%2e/server.py", "/test/state", "//etc/passwd", "/desk/../server.py", "/desk/app/secret.pl", "/desk/"):
         assert " 404 " in raw(f"GET {bad} HTTP/1.1\r\nHost: a\r\n\r\n".encode()), bad
     assert " 405 " in raw(b"POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 0\r\n\r\n")
     assert " 401 " in raw(b"GET /api/me HTTP/1.1\r\nHost: a\r\n\r\n")
     assert " 400 " in raw(b"nonsense\r\n\r\n")
+    r = raw(b"GET /desk/vnc.html?path=ws HTTP/1.1\r\nHost: a\r\n\r\n"); assert "frame-ancestors 'self'" in r and "<p>desk" in r; assert "frame-ancestors 'none'" in raw(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
     print("ok    server: redirect, unknown paths, methods, proxy")
 
     with sync_playwright() as p:
@@ -57,7 +59,7 @@ try:
         page = ctx.new_page()
         faults = []
         page.on("pageerror", lambda e: faults.append(str(e)))
-        page.on("console", lambda m: faults.append(m.text) if m.type == "error" and "401" not in m.text and "409" not in m.text and "502" not in m.text else None)
+        page.on("console", lambda m: faults.append(m.text) if m.type == "error" and "401" not in m.text and "404" not in m.text and "409" not in m.text and "502" not in m.text else None)
         shot = lambda n: SHOTS and page.screenshot(path=f"{SHOTS}/{n}.png")
         button = lambda name, **k: page.get_by_role("button", name=name, **k)
         page.goto(URL)
@@ -68,6 +70,7 @@ try:
         assert "test:test" not in page.evaluate("JSON.stringify(localStorage)")
         print("ok    sign in, no password kept")
         expect(page.locator("#library li")).to_have_count(4)
+        page.get_by_role("button", name="Preview Old Reel").click(); expect(page.locator("#toast")).to_contain_text("The audio file is missing"); print("ok    RT One's French reply is shown in English")
         page.fill("#search", "ete vale"); expect(page.locator("#library li")).to_have_count(1)
         page.locator("#library").get_by_role("button", name="Add to end").click()
         until("add to end", lambda: mocked()["queue"] == ["Été sans fin", "Signal Lost", "Été sans fin"])
@@ -120,7 +123,18 @@ try:
         expect(page.locator("#chat li").first).to_contain_text("Morning <b>all</b>")
         page.fill("#chat-text", "Hello studio"); page.press("#chat-text", "Enter")
         expect(page.locator("#chat .mine")).to_contain_text("Hello studio"); print("ok    messages, shown as plain text")
-        page.get_by_role("tab", name="Library").click(); shot("studio")
+        # Queue order, over the live link
+        order = lambda: mocked()["queue"]
+        for t in ("Harbour Lights", "Signal Lost", "Old Reel"): page.locator("#library li", has_text=t).get_by_role("button", name="Add to end").click(); time.sleep(.4)
+        q = page.locator("#queue li"); until("three more in the queue", lambda: order()[-3:] == ["Harbour Lights", "Signal Lost", "Old Reel"]); n = len(order()); expect(q).to_have_count(n); expect(q.nth(n - 1)).to_have_attribute("draggable", "true")
+        q.nth(n - 1).drag_to(q.nth(n - 3)); until("drag to a new place", lambda: order()[-3:] == ["Old Reel", "Harbour Lights", "Signal Lost"])
+        expect(q.nth(n - 1)).to_contain_text("Signal Lost"); page.get_by_role("button", name="Move Harbour Lights down").last.click(); until("move with the buttons", lambda: order()[-3:] == ["Old Reel", "Signal Lost", "Harbour Lights"])
+        # Record a voice link: nothing on air while recording
+        page.get_by_role("tab", name="Sound and mic").click(); v = mocked()["voice"]; talks = len(mocked()["log"])
+        button("Record", exact=True).click(); button("Start recording").click(); expect(page.locator("#voice-note")).to_contain_text("Recording"); time.sleep(1.5); page.locator("#voice-go").click(); expect(page.locator("#voice-audio")).to_be_visible()
+        until("recorded about 1.5 s", lambda: 1 < page.evaluate("document.getElementById('voice-audio').duration") < 3); assert len(mocked()["log"]) == talks
+        button("Play it next").click(); until("voice link plays next", lambda: order()[0].startswith("Voice ")); assert page.evaluate("sound.stream === null"); print("ok    the microphone is closed again")
+        page.get_by_role("tab", name="Station").click(); shot("studio")
         page.set_viewport_size(dict(width=390, height=844)); shot("phone")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390; print("ok    fits a phone")
         page.set_viewport_size(dict(width=1440, height=900))
@@ -136,7 +150,9 @@ try:
         until("load a playlist on air", lambda: len(mocked()["queue"]) == 3)
         page.locator("#kind").select_option("breaks"); page.locator("#library").get_by_role("button", name="Add to end").first.click()
         until("commercials on air", lambda: mocked()["queue"][-1] == "BREAK")
-        see("Actions"); button("Start the news stream").click(); until("run an action set", lambda: mocked()["runs"] == [5])
+        see("Station"); button("Start the news stream").click(); until("run an action set", lambda: mocked()["runs"] == [5])
+        button("Encoders on").click(); until("switch on", lambda: mocked()["runs"][-1] == 901); button("Encoders off").click(); expect(page.locator("#ask-text")).to_contain_text("cut off"); page.click("#ask-yes"); until("switch off, after asking", lambda: mocked()["runs"][-1] == 902)
+        expect(page.locator("#facts")).to_contain_text("1 of 2 streaming")
         expect(page.locator("#encoders")).to_have_text("1 of 2 encoders")
         see("Playlists"); page.locator("#pl-list").get_by_role("button", name="Breakfast").click()
         rows = page.locator("#pl-items li"); expect(rows).to_have_count(3); until("open a playlist, reserved", lambda: len(mocked()["locks"]) == 1)
@@ -184,11 +200,15 @@ try:
         with page.expect_download() as d: page.click("#so-export")
         assert d.value.suggested_filename.endswith(".csv"); print("ok    export")
 
+        # The RT One window
+        see("RT One window"); expect(page.frame_locator("#desk-frame iframe").locator("p")).to_have_text("desk"); until("RT One's own window opens inside", lambda: any(f.title() == "desk up" for f in page.frames if "/desk/" in f.url))
+        page.evaluate("mine.version = 'old'; checkVersion()"); expect(page.locator("#newer")).to_be_visible(); page.evaluate("mine.version = ''; checkVersion()"); expect(page.locator("#newer")).to_be_hidden(); print("ok    says when a newer version is ready")
+
         # Schedule
         see("Schedule"); page.fill("#day", "2027-01-04"); expect(page.locator("#day-name")).to_contain_text("4 January 2027")
         day = page.locator("#day-rows li"); expect(day).to_have_count(6); expect(day.nth(0)).to_contain_text("Every hour"); expect(day.nth(2)).to_contain_text("Breakfast"); shot("schedule")
         page.click("#day-back"); expect(page.locator("#day-rows")).not_to_contain_text("Breakfast"); expect(page.locator("#day-rows")).not_to_contain_text("Jingle hour"); print("ok    schedule by day")
-        for v in ("Playlists", "Songs", "Schedule", "On air"):
+        for v in ("Playlists", "Songs", "Schedule", "RT One window", "On air"):
             page.set_viewport_size(dict(width=390, height=844)); see(v); assert page.evaluate("document.documentElement.scrollWidth") <= 390, v
         print("ok    every screen fits a phone"); page.set_viewport_size(dict(width=1440, height=900))
 

@@ -10,7 +10,7 @@ const MAX_ROWS = 200;
 
 const state = {
   auth: '', user: '', me: null, snap: null, at: 0, timers: [], base: { songs: [], jingles: [] },
-  chat: { last: 0, unread: 0, first: true }, drawn: {}, tabs: { view: 'air', left: 'queue', right: 'library' }, cat: null, baseNo: null, status: null,
+  chat: { last: 0, unread: 0, first: true }, drawn: {}, tabs: { view: 'air', left: 'queue', right: 'station' }, cat: null, baseNo: null, status: null,
 };
 /** Called with the new catalogue each time RT One's library, playlists or schedule change. */
 const onCatalogue = [];
@@ -42,25 +42,9 @@ function clock(sec) {
   return (s >= 3600 ? `${Math.floor(s / 3600)}:` : '') + `${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
 }
 
-/** RT One writes some replies in French only. */
-const ENGLISH = [
-  [/verrouillée/, 'The queue is locked, so nothing was changed.'],
-  [/n'est plus dans la file/, 'That item is no longer in the queue.'],
-  [/publicités bloquée/, "RT One's settings don't allow commercials to be removed."],
-  [/Fonction inconnue/, "This version of RT One doesn't know that command."],
-  [/Permission refusée/, "Your account isn't allowed to do that. Permissions are set in RT One, under Remote control."],
-  [/modifiée dans RT One entre-temps/, 'This playlist was changed in RT One in the meantime.'],
-  [/Playlist introuvable|playlist n'existe plus/, 'That playlist is no longer in RT One.'],
-  [/action n'existe plus/, 'That action set is no longer in RT One.'],
-  [/Format non accepté/, 'RT One accepts WAV, MP3, FLAC, OGG, M4A and AAC files.'],
-  [/[Ff]ichier.*(introuvable|pas connu)|introuvable.*fichier/, "RT One can't find that file on its server."],
-  [/^(Demande|Fiche|Modification) invalide/, 'RT One did not accept that change.'],
-];
-const english = (msg) => ENGLISH.find(([re]) => re.test(msg))?.[1] || msg;
-
 let toastTimer = 0;
 function toast(msg, bad = false) {
-  text('toast', english(msg));
+  text('toast', msg);
   $('toast').className = bad ? 'bad' : '';
   show('toast', true);
   clearTimeout(toastTimer);
@@ -266,15 +250,18 @@ function drawAir() {
   text('queue-count', total);
   text('queue-note', !state.me?.live ? 'Your account can only view the queue. In RT One, allow it to go live to change this.' : s.block ? 'The queue is locked.' : '');
   show('queue-note', !can);
-  once('queue', [queue.map((i) => [i.uid, i.title, i.artist, Math.round(i.duration), Math.round(i.intro || 0), i.time_label]), total, can], () => {
-    const rows = queue.map((it, i) => el('li', {},
+  const sortable = can && link.open;
+  if (queueDrag.from < 0) once('queue', [queue.map((i) => [i.uid, i.title, i.artist, Math.round(i.duration), Math.round(i.intro || 0), i.time_label]), total, can, sortable], () => {
+    const rows = queue.map((it, i) => sortQueue(sortable, i, el('li', {},
       el('span', { className: 'at num', textContent: (it.time_label || '').slice(0, 5) }),
       nameOf(it),
-      it.intro >= 1 && ['Song', 'Jingle', 'File'].includes(it.kind) ? el('span', { className: 'cue small num', textContent: `Intro ${Math.round(it.intro)}s` }) : null,
-      el('span', { className: 'dim num', textContent: it.duration > 0 ? clock(it.duration) : '' }),
+      el('span', { className: 'length num' }, el('span', { className: 'dim', textContent: it.duration > 0 ? clock(it.duration) : '' }),
+        it.intro >= 1 && ['Song', 'Jingle', 'File'].includes(it.kind) ? el('span', { className: 'cue small', textContent: `Intro ${Math.round(it.intro)}s` }) : null),
       can ? el('span', { className: 'act' },
+        sortable && i ? el('button', { textContent: '↑', 'aria-label': `Move ${it.title} up`, onclick: () => moveInQueue(i, i - 1) }) : null,
+        sortable && i < Math.min(queue.length, link.rows.length) - 1 ? el('button', { textContent: '↓', 'aria-label': `Move ${it.title} down`, onclick: () => moveInQueue(i, i + 1) }) : null,
         i ? el('button', { textContent: 'Play next', onclick: () => queueDo({ action: 'move_top', uid: it.uid }, 'Moved to play next') }) : null,
-        el('button', { textContent: 'Remove', 'aria-label': `Remove ${it.title}`, onclick: (ev) => removeRow(ev.currentTarget, it.uid) })) : null));
+        el('button', { textContent: 'Remove', 'aria-label': `Remove ${it.title}`, onclick: (ev) => removeRow(ev.currentTarget, it.uid) })) : null)));
     if (total > queue.length) rows.push(empty(`and ${total - queue.length} more in RT One`));
     $('queue').replaceChildren(...(rows.length ? rows : [empty('The queue is empty. Add songs from the library.')]));
   });
@@ -303,6 +290,30 @@ function drawTimes() {
   text('cue', s.current && intro > 0.2 ? `Intro ${Math.ceil(intro)}s` : s.current && outro > 0.2 && outro < 30 ? `Outro in ${Math.ceil(outro)}s` : '');
   $('progress').style.width = len ? `${(pos / len) * 100}%` : '0';
   if (link.talking) text('talk', `On air ${clock((performance.now() - link.since) / 1000)}. Click to stop`);
+}
+
+const queueDrag = { from: -1 };
+/** RT One sends the first rows of the queue over the live link; those can be put in any order. */
+function sortQueue(on, i, row) {
+  if (!on || i >= link.rows.length) return row;
+  row.draggable = true;
+  row.addEventListener('dragstart', (ev) => { queueDrag.from = i; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', ''); });
+  row.addEventListener('dragover', (ev) => { if (queueDrag.from >= 0) { ev.preventDefault(); row.classList.add(i > queueDrag.from ? 'below' : 'above'); } });
+  row.addEventListener('dragleave', () => row.classList.remove('above', 'below'));
+  row.addEventListener('dragend', () => { queueDrag.from = -1; });
+  row.addEventListener('drop', (ev) => { ev.preventDefault(); const from = queueDrag.from; queueDrag.from = -1; row.classList.remove('above', 'below'); if (from >= 0) moveInQueue(from, i); });
+  return row;
+}
+/** RT One compares with the rows this started from, so an item that has gone on air meanwhile doesn't come back. */
+function moveInQueue(from, to) {
+  const shown = (state.snap?.queue || []).map((q) => q.uid);
+  const base = link.rows.filter((u) => shown.includes(u));
+  const [uid, target] = [shown[from], shown[to]];
+  if (from === to || !link.open || !base.includes(uid) || !base.includes(target)) return;
+  const order = base.filter((u) => u !== uid);
+  order.splice(order.indexOf(target) + (from < to ? 1 : 0), 0, uid);
+  worker.postMessage({ edit: { seq: ++link.seq, base, rows: order.map((u) => ({ uid: u })) } });
+  setTimeout(poll, 300);
 }
 
 async function queueDo(body, done) {
@@ -346,7 +357,8 @@ async function pollStatus() {
     show('encoders', s.encoders_total > 0);
     $('encoders').className = `tag ${s.encoders_bad ? 'red' : s.encoders_active ? 'green' : ''}`;
     show('logger', s.logger_active);
-    text('alerts', (s.alerts || []).join('. '));
+    text('alerts', (s.alerts || []).map(english).join('. '));
+    drawStation();
     show('alerts', Boolean(s.alerts?.length));
     // Its own first number is 0 while RT One prepares the catalogue.
     if (s.base_no && s.base_no !== state.baseNo) {
@@ -359,13 +371,35 @@ async function pollStatus() {
   }
 }
 
+/** Action sets named "Studio: something on" and "... off" (07-actions.sh) become switches; the others stay buttons. */
+const runSet = async (x) => { try { await post('/api/actions/run', { id: x.id }); toast(`${x.name.replace(/^Studio: /, '')}: done`); setTimeout(() => { poll(); pollStatus(); }, 1500); } catch (e) { toast(e.message, true); } };
+const OFF_ASK = { Encoders: 'Stop every encoder? Listeners will be cut off.', Commercials: 'Stop playing commercials?', 'Scheduled playlists': 'Stop scheduled playlists from starting?', Events: 'Stop events from running?' };
+
 function drawActions() {
   const sets = (state.cat?.act?.sets || []).map((x) => (Array.isArray(x) ? { id: x[0], name: x[1] } : x));
-  show('actions-tab', sets.length > 0);
-  if (!sets.length && state.tabs.right === 'actions') tab('right', 'library');
-  $('actions').replaceChildren(...sets.map((x) => el('button', { textContent: x.name, disabled: !state.me?.live, onclick: async () => {
-    try { await post('/api/actions/run', { id: x.id }); toast(`${x.name}: sent to RT One`); } catch (e) { toast(e.message, true); }
-  } })));
+  const pairs = new Map();
+  const others = [];
+  for (const x of sets) {
+    const m = x.name.match(/^Studio: (.+) (on|off)$/);
+    if (!m) { others.push(x); continue; }
+    pairs.set(m[1], { ...pairs.get(m[1]), [m[2]]: x });
+  }
+  const may = Boolean(state.me?.live);
+  text('switch-note', pairs.size ? (may ? 'These act at once.' : 'Your account can only watch.') : 'Not set up yet. On the server, run 07-actions.sh.');
+  $('switches').replaceChildren(...[...pairs].map(([name, p]) => el('div', { className: 'switch' }, el('span', { textContent: name }),
+    p.on ? el('button', { textContent: 'On', 'aria-label': `${name} on`, disabled: !may, onclick: () => runSet(p.on) }) : null,
+    p.off ? el('button', { textContent: 'Off', 'aria-label': `${name} off`, disabled: !may, onclick: async () => { if (await ask(OFF_ASK[name] || `Switch ${name.toLowerCase()} off?`, 'Switch off')) runSet(p.off); } }) : null)));
+  show('actions-box', others.length > 0);
+  $('actions').replaceChildren(...others.map((x) => el('button', { textContent: x.name, disabled: !may, onclick: () => runSet(x) })));
+}
+
+function drawStation() {
+  const [a, s, cat] = [state.snap, state.status, state.cat];
+  if (!a || !s || !cat) return;
+  const facts = [['Encoders', s.encoders_bad ? 'One can’t connect' : s.encoders_active ? `${s.encoders_active} of ${s.encoders_total} streaming` : 'None streaming'], ['Logger', s.logger_active ? 'Recording' : 'Off'],
+    ['Library', `${cat.songs?.length || 0} songs, ${cat.jingles?.length || 0} jingles`], ['Playlists', `${cat.playlists?.filter((p) => p.kind === 'scheduled').length || 0} scheduled`],
+    ['In the queue', `${a.queue_len ?? a.queue?.length ?? 0} items, ${clock(total((a.queue || []).map((q) => q.duration || 0)))}`]];
+  once('facts', facts, () => $('facts').replaceChildren(...facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])));
 }
 
 /** Sends a playback command over the live link. RT One's reply, if it refuses, arrives as a message. */
@@ -416,7 +450,7 @@ function drawGroups() {
   for (const g of state.base[$('kind').value].flatMap((s) => s.groups)) if (!names.has(plain(g))) names.set(plain(g), g);
   const all = [...names].sort((a, b) => a[1].localeCompare(b[1]));
   show('group', all.length > 1);
-  $('group').replaceChildren(el('option', { value: '', textContent: { songs: 'All styles', jingles: 'All groups', lists: 'All kinds', breaks: 'All' }[$('kind').value] }), ...all.map(([k, n]) => el('option', { value: k, textContent: n })));
+  $('group').replaceChildren(el('option', { value: '', textContent: { songs: 'All styles', jingles: 'All groups', lists: 'All kinds', breaks: 'All' }[$('kind').value] }), ...all.map(([k, n]) => el('option', { value: k, textContent: named(n) })));
 }
 
 function drawLibrary() {
@@ -490,7 +524,7 @@ async function togglePreview(id) {
 
 // ------------------------------------------------------------------ live link: control, sound, microphone
 
-const link = { wanted: false, open: false, talking: false, since: 0, latency: 0, note: null, wait: 0, retry: 0, light: false, lock: null };
+const link = { wanted: false, open: false, talking: false, since: 0, latency: 0, note: null, wait: 0, retry: 0, light: false, lock: null, rows: [], seq: 0 };
 const sound = { ctx: null, volume: null, monitor: null, low: null, gain: null, micNode: null, stream: null, source: null, opening: null, peak: 0, shown: -60, listening: false };
 const settings = { device: '', gain: 0, phones: true, noise: false, volume: 80, ...stored(SOUND) };
 const keep = () => localStorage.setItem(SOUND, JSON.stringify(settings));
@@ -539,7 +573,7 @@ function liveNote(msg) {
 
 function fromWorker({ data: m }) {
   if (m.open) {
-    Object.assign(link, { open: true, note: null, wait: 0, light: false });
+    Object.assign(link, { open: true, note: null, wait: 0, light: false, seq: 0, rows: [] });
     liveNote('');
     mixSound();
   }
@@ -547,8 +581,8 @@ function fromWorker({ data: m }) {
     dropLink();
     closeMic();
     if (m.refused === 401) return signedOut('Your session has ended. Sign in again.');
-    toast(m.error || 'RT One refused control.', true);
-    liveNote(m.error || 'RT One refused control.');
+    toast(english(m.error || 'RT One refused control.'), true);
+    liveNote(english(m.error || 'RT One refused control.'));
   }
   if (m.closed && link.wanted) {
     const was = link.talking;
@@ -568,8 +602,10 @@ function fromWorker({ data: m }) {
     return;
   }
   if (m.queue) {
-    if (link.note !== null && m.noteNo !== link.note && m.note) toast(m.note, true);
+    if (link.note !== null && m.noteNo !== link.note && m.note) toast(english(m.note), true);
     link.note = m.noteNo;
+    link.rows = m.items.map((i) => i.uid);
+    state.drawn.queue = '';
     poll();
   }
   if ('latency' in m) link.latency = m.latency;
@@ -592,7 +628,7 @@ function drawLink() {
   text('link', link.wanted ? 'Release control' : 'Take control');
   $('link').className = link.wanted ? '' : 'primary';
   text('link-note', !may ? 'Your account can only watch. In RT One, allow it to go live to control the station.'
-    : link.open ? 'You have control. The microphone is separate, under Sound and mic.'
+    : link.open ? 'You have control. Drag the queue into any order. The microphone is separate, under Sound and mic.'
     : link.wanted ? 'Connecting to RT One.' : 'Take control to use the playback buttons, listen or go live.');
   $('listen').disabled = !link.open;
   text('listen', sound.listening ? 'Stop listening' : 'Listen');
@@ -650,7 +686,7 @@ function openSound() {
     const gain = new GainNode(ctx);
     const micNode = new AudioWorkletNode(ctx, 'mic-out', { numberOfOutputs: 1, outputChannelCount: [1] });
     low.connect(gain).connect(micNode).connect(ctx.destination); // silent, but keeps the microphone running
-    micNode.port.onmessage = (e) => { if ('peak' in e.data) sound.peak = Math.max(sound.peak, e.data.peak); };
+    micNode.port.onmessage = (e) => { if ('peak' in e.data) sound.peak = Math.max(sound.peak, e.data.peak); else sound.take?.push(e.data.pcm); };
     const [m, b] = [new MessageChannel(), new MessageChannel()];
     micNode.port.postMessage({ net: m.port1 }, [m.port1]);
     monitor.port.postMessage({ net: b.port1 }, [b.port1]);
@@ -842,3 +878,22 @@ $('chat-form').addEventListener('submit', async (ev) => {
     toast(e.message, true);
   }
 });
+
+// ------------------------------------------------------------------ the RT One window, and newer versions
+
+onView.desk = () => {
+  // Opened the first time it is wanted, and kept, so its own sign-in lasts.
+  if (!$('desk-frame').firstChild) $('desk-frame').append(el('iframe', { src: '/desk/vnc.html?path=ws&autoconnect=1&resize=scale&reconnect=1', title: 'RT One window', allow: 'clipboard-read; clipboard-write; fullscreen' }));
+};
+
+const mine = { version: '' };
+async function checkVersion() {
+  const v = await fetch('/version').then((r) => r.json()).catch(() => null);
+  if (!v?.version) return;
+  show('desk-tab', v.desk);
+  mine.version ||= v.version;
+  show('newer', v.version !== mine.version);
+}
+checkVersion();
+setInterval(checkVersion, 60000);
+$('reload-page').addEventListener('click', () => location.reload());

@@ -114,7 +114,7 @@ try:
     assert os.stat(f"{tmp}/home/session.json").st_mode & 0o77 == 0; time.sleep(1); assert not any("News" in t for t in rt()["queue"]); print("ok    nothing airs before approval")
     it = next(i for i in items() if i["artist"] == "The Quays")
     assert api("item", dict(id=it["id"], action="approve", script=it["script"] + " Lovely."))[0] == 200
-    until("approved: voiced and queued after its song", lambda: rt()["queue"][0] == "News: The Quays"); path = rt()["paths"][0]; assert path == f"/voice/rtnews-{it['id']}.wav" and rt()["voice"][path] > 300000
+    until("approved: voiced and queued after its song", lambda: rt()["queue"][0] == "News: The Quays"); path = rt()["paths"][0]; assert path == f"/voice/rtnews-{it['id']}.wav" and rt()["files"][path] > 300000
     rt("next"); until("on air", lambda: next(i for i in items() if i["id"] == it["id"])["status"] == "airing"); rt("next"); until("aired", lambda: next(i for i in items() if i["id"] == it["id"])["status"] == "aired")
     until("next artist prepared", lambda: any(i["artist"] == "Nora Vale" for i in items()))
     n = len([i for i in items() if i["artist"] == "The Quays"]); time.sleep(1); assert len([i for i in items() if i["artist"] == "The Quays"]) == n; print("ok    not the same artist twice")

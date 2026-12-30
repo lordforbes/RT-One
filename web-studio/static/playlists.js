@@ -148,7 +148,7 @@ const shownTitle = (it) => {
 };
 function ruleText(r) {
   const years = r.year_from || r.year_to ? `${r.year_from || 'up to'}${r.year_from && r.year_to ? ' to ' : ' '}${r.year_to || 'onwards'}` : '';
-  return [r.styles?.join(', '), r.languages?.join(', '), years, r.rating_min > 1 || (r.rating_max || 10) < 10 ? `rated ${r.rating_min || 1} to ${r.rating_max || 10}` : '', r.hits_only && 'hits only', r.jingle_group].filter(Boolean).join(', ') || 'anything';
+  return [r.styles?.map(named).join(', '), r.languages?.map(named).join(', '), years, r.rating_min > 1 || (r.rating_max || 10) < 10 ? `rated ${r.rating_min || 1} to ${r.rating_max || 10}` : '', r.hits_only && 'hits only', r.jingle_group].filter(Boolean).join(', ') || 'anything';
 }
 
 function drawItems() {
@@ -338,7 +338,7 @@ function drawPicker() {
     : state.base[kind] || [];
   const list = source.filter((s) => words.every((w) => s.find.includes(w)));
   const can = Boolean(pl.cur) && !pl.readonly;
-  for (const id of ['pick-random', 'pick-jingle', 'pick-note']) $(id).disabled = !can;
+  for (const id of ['pick-random', 'pick-jingle', 'pick-note', 'pick-voice']) $(id).disabled = !can;
   $('pick-list').replaceChildren(...(list.length ? list.slice(0, 100).map((s) => {
     const row = el('li', {}, s.audio ? previewButton(s) : null, nameOf(s), el('span', { className: 'dim num', textContent: s.duration > 0 ? clock(s.duration) : '' }),
       el('button', { textContent: 'Add', 'aria-label': `Add ${s.title}`, disabled: !can, onclick: () => addItem({ marks: { ...NO_MARKS, end: kind === 'songs' || kind === 'jingles' ? s.duration || 0 : 0, ...s.marks }, ...s.item }) }));
@@ -353,6 +353,12 @@ $('pick-note').addEventListener('click', async () => {
   if (note?.trim()) addItem({ kind: 'Comment', title: note.trim(), marks: { ...NO_MARKS } });
 });
 
+$('pick-voice').addEventListener('click', async () => {
+  const p = pl.cur;
+  const it = await recordVoice('Add to the playlist');
+  if (it && pl.cur === p) addItem(it);
+});
+
 function askRandom(jingle, rule = {}, verb = 'Add') {
   text('random-head', jingle ? 'Random jingle' : 'Random song');
   text('random-ok', verb);
@@ -360,8 +366,8 @@ function askRandom(jingle, rule = {}, verb = 'Add') {
   show('random-more', !jingle);
   show('random-group-row', jingle);
   const styles = new Set(rule.styles || []);
-  $('random-styles').replaceChildren(...[...new Set([...(state.cat?.genres || []), ...styles])].map((g) => el('label', { className: 'check' }, el('input', { type: 'checkbox', value: g, checked: styles.has(g) }), g)));
-  const options = (id, first, list, value) => { $(id).replaceChildren(el('option', { value: '', textContent: first }), ...list.map((x) => el('option', { value: x, textContent: x }))); $(id).value = value || ''; };
+  $('random-styles').replaceChildren(...[...new Set([...(state.cat?.genres || []), ...styles])].map((g) => el('label', { className: 'check' }, el('input', { type: 'checkbox', value: g, checked: styles.has(g) }), named(g))));
+  const options = (id, first, list, value) => { $(id).replaceChildren(el('option', { value: '', textContent: first }), ...list.map((x) => el('option', { value: x, textContent: named(x) }))); $(id).value = value || ''; };
   options('random-language', 'Any', state.cat?.languages || [], rule.languages?.[0]);
   options('random-group', 'Any', [...new Set((state.cat?.jingles || []).map((j) => j.group).filter(Boolean))], rule.jingle_group);
   $('random-from').value = rule.year_from || '';

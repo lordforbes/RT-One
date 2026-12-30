@@ -8,6 +8,7 @@ const STOP_NEXT = 3;
 const PING = 4;
 const NEXT_KEEP = 6;
 const CONTROL = 8;
+const EDIT = 7; // web studio: the queue as it should be
 const PONG = 11;
 const STATUS = 12;
 const QUEUE = 14;
@@ -183,7 +184,7 @@ function received(data) {
       break;
     case QUEUE: {
       const q = parse(body);
-      if (q) postMessage({ queue: true, note: q.note, noteNo: q.note_no });
+      if (q) postMessage({ queue: true, note: q.note, noteNo: q.note_no, items: q.items || [], ack: q.ack }); // web studio: items and ack
       break;
     }
     case KICKED:
@@ -248,6 +249,7 @@ onmessage = ({ data: m }) => {
   if ('talk' in m) talk(m.talk, m.next);
   if (m.next && !('talk' in m)) frame(NEXT_KEEP);
   if (m.control) frame(CONTROL, new TextEncoder().encode(JSON.stringify(m.control)));
+  if (m.edit) frame(EDIT, new TextEncoder().encode(JSON.stringify(m.edit))); // web studio
   if ('backMuted' in m) {
     backMuted = m.backMuted;
     if (backMuted && back) back.postMessage({});

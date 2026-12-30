@@ -6,9 +6,12 @@ Standard library only. Settings come from the environment:
   STUDIO_BIND      address to listen on (0.0.0.0)
   STUDIO_CERT/KEY  certificate and key (/etc/rtone/web.crt, /etc/rtone/web.key)
   STUDIO_RTONE     RT One's remote control server (127.0.0.1:9420)
+  STUDIO_NOVNC     noVNC's folder, to show the RT One window in the studio (/usr/share/novnc)
+  RTONE_PORT       the port of that window's own page on this machine (6080)
   NEWS_PORT        the news assistant on this machine, if installed (8445)
 """
 import asyncio
+import hashlib
 import json
 import os
 import signal
@@ -18,10 +21,15 @@ import sys
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent / "static"
+NOVNC = Path(os.environ.get("STUDIO_NOVNC", "/usr/share/novnc"))
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
+DESK_TYPES = {**TYPES, ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".oga": "audio/ogg", ".woff": "font/woff", ".ttf": "font/ttf"}
 HEAD_LIMIT = 64 * 1024
 CSP = ("default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; "
-       "connect-src 'self' wss:; media-src blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+       "connect-src 'self' wss:; frame-src 'self'; media-src blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# noVNC, Debian's own copy, shown inside the studio. It has a login of its own.
+DESK_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; "
+            "connect-src 'self' wss:; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 SECURITY = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
@@ -36,6 +44,7 @@ CERT = os.environ.get("STUDIO_CERT", "/etc/rtone/web.crt")
 KEY = os.environ.get("STUDIO_KEY", "/etc/rtone/web.key")
 RT_HOST, _, _port = os.environ.get("STUDIO_RTONE", "127.0.0.1:9420").rpartition(":")
 RT_PORT = int(_port)
+DESK_PORT = int(os.environ.get("RTONE_PORT", "6080"))
 NEWS_PORT = int(os.environ.get("NEWS_PORT", "8445"))
 
 # RT One signs its own certificate. On this machine's loopback there is nobody in between.
@@ -48,10 +57,16 @@ def load_static():
     """Only files found here at start-up can be served, whatever path is asked for."""
     files = {f"/{p.name}": (p.read_bytes(), TYPES[p.suffix]) for p in STATIC.iterdir() if p.suffix in TYPES}
     files["/"] = files["/index.html"]
+    if NOVNC.is_dir():
+        for p in NOVNC.rglob("*"):
+            if p.is_file() and p.suffix in DESK_TYPES:
+                files[f"/desk/{p.relative_to(NOVNC)}"] = (p.read_bytes(), DESK_TYPES[p.suffix])
     return files
 
 
 FILES = load_static()
+# Lets an open page notice that a newer one is installed.
+VERSION = hashlib.sha256(b"".join(FILES[k][0] for k in sorted(FILES) if not k.startswith("/desk/"))).hexdigest()[:16]
 
 
 def response(code, body=b"", kind="text/plain; charset=utf-8", extra=None, head_only=False):
@@ -86,12 +101,12 @@ async def pump(src, dst):
         await dst.drain()
 
 
-async def proxy(first, headers, reader, writer, news=False):
-    """One request, one connection to RT One, or to the news assistant. WebSockets are passed through untouched."""
+async def proxy(first, headers, reader, writer, news=False, desk=False):
+    """One request, one connection to RT One, its screen, or the news assistant. WebSockets are passed through untouched."""
     socket_up = value(headers, "upgrade").lower() == "websocket"
     try:
         link = asyncio.open_connection("127.0.0.1", NEWS_PORT, limit=HEAD_LIMIT) if news else asyncio.open_connection(
-            RT_HOST, RT_PORT, ssl=UPSTREAM_TLS, server_hostname="localhost", limit=HEAD_LIMIT)
+            "127.0.0.1" if desk else RT_HOST, DESK_PORT if desk else RT_PORT, ssl=UPSTREAM_TLS, server_hostname="localhost", limit=HEAD_LIMIT)
         up_reader, up_writer = await asyncio.wait_for(link, 5)
     except (OSError, asyncio.TimeoutError):
         if news:
@@ -155,11 +170,17 @@ async def serve(reader, writer, secure):
             writer.write(response(301, extra={"Location": f"https://{host}{target}"}))
         elif target.startswith(("/api/", "/news/")):
             await proxy(first, headers, reader, writer, news=target.startswith("/news/"))
+        elif target == "/desk/ws" and value(headers, "upgrade").lower() == "websocket":
+            await proxy("GET /websockify HTTP/1.1", headers, reader, writer, desk=True)
+        elif target == "/version":
+            writer.write(response(200, json.dumps({"version": VERSION, "desk": "/desk/vnc.html" in FILES}).encode(), "application/json"))
         elif method not in ("GET", "HEAD"):
             writer.write(problem(405, "Not allowed"))
         else:
-            body, kind = FILES.get(target.split("?", 1)[0], (None, None))
-            writer.write(response(200, body, kind, head_only=method == "HEAD") if body is not None else response(404, b"Not found"))
+            path = target.split("?", 1)[0]
+            body, kind = FILES.get(path, (None, None))
+            extra = {"Content-Security-Policy": DESK_CSP} if path.startswith("/desk/") else None
+            writer.write(response(200, body, kind, extra, head_only=method == "HEAD") if body is not None else response(404, b"Not found"))
         await writer.drain()
     except (ValueError, IndexError, asyncio.LimitOverrunError):
         writer.write(response(400, b"Bad request"))
