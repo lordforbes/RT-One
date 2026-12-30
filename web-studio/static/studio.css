@@ -165,9 +165,10 @@ textarea { font: inherit; color: inherit; background: var(--bg); border: 1px sol
 #newer { display: flex; gap: 12px; align-items: center; }
 .desk { padding: 10px 20px 0; } .desk iframe { width: 100%; height: calc(100vh - 118px); border: 1px solid var(--line); border-radius: 6px; margin-top: 8px; background: #000; }
 #voice { width: min(460px, 94vw); max-width: none; } #voice audio { width: 100%; margin-top: 10px; }
-@media (min-width: 1280px) { .columns { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.15fr) minmax(290px, .65fr); } .columns .filters { flex-wrap: wrap; } .columns .filters #search { flex: 1 1 140px; } }
+@media (min-width: 1280px) { .columns { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.15fr) minmax(290px, .65fr); } .columns .filters { flex-wrap: wrap; } .columns .filters #search { flex: 1 1 100px; min-width: 0; } }
 @media (min-width: 861px) and (max-width: 1279px) { .columns > :last-child { grid-column: 1 / -1; } }
 .columns .rows .name span { white-space: normal; }
 .length { text-align: right; white-space: nowrap; } .length span { display: block; }
 .columns .rows .at { width: 44px; }
 .facts { margin-bottom: 18px; }
+@media (max-width: 860px) { nav.tabs { overflow-x: auto; scrollbar-width: none; } nav.tabs button { flex: none; white-space: nowrap; } }

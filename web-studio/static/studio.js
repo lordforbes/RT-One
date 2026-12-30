@@ -397,7 +397,7 @@ function drawStation() {
   const [a, s, cat] = [state.snap, state.status, state.cat];
   if (!a || !s || !cat) return;
   const facts = [['Encoders', s.encoders_bad ? 'One can’t connect' : s.encoders_active ? `${s.encoders_active} of ${s.encoders_total} streaming` : 'None streaming'], ['Logger', s.logger_active ? 'Recording' : 'Off'],
-    ['Library', `${cat.songs?.length || 0} songs, ${cat.jingles?.length || 0} jingles`], ['Playlists', `${cat.playlists?.filter((p) => p.kind === 'scheduled').length || 0} scheduled`],
+    ['Library', `${cat.songs?.length || 0} songs, ${cat.jingles?.length || 0} ${cat.jingles?.length === 1 ? 'jingle' : 'jingles'}`], ['Playlists', `${cat.playlists?.filter((p) => p.kind === 'scheduled').length || 0} scheduled`],
     ['In the queue', `${a.queue_len ?? a.queue?.length ?? 0} items, ${clock(total((a.queue || []).map((q) => q.duration || 0)))}`]];
   once('facts', facts, () => $('facts').replaceChildren(...facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])));
 }
