@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14181b">
+  <title>RT One Web Studio</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <form id="login-form">
+      <h1>RT One Web Studio</h1>
+      <p class="dim">Sign in with an account from RT One: Configuration, Remote control.</p>
+      <label>Name <input id="user" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+      <label>Password <input id="pass" type="password" autocomplete="current-password" required></label>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <button class="primary" id="login-btn">Sign in</button>
+    </form>
+  </main>
+
+  <div id="studio" hidden>
+    <header class="bar">
+      <strong id="station">RT One</strong>
+      <span id="mode" class="tag">–</span>
+      <span id="live-who" class="tag red" hidden></span>
+      <span class="grow"></span>
+      <span id="clock" class="num"></span>
+      <span id="who" class="dim"></span>
+      <button id="logout" class="quiet">Sign out</button>
+    </header>
+    <p id="offline" class="alert wide" role="alert" hidden></p>
+
+    <section class="deck" aria-label="On air">
+      <div class="now">
+        <div class="what">
+          <p id="now-artist" class="dim"></p>
+          <h2 id="now-title">Nothing on air</h2>
+        </div>
+        <div class="count">
+          <span id="left" class="num big">--:--</span>
+          <span class="dim">remaining</span>
+        </div>
+      </div>
+      <div class="track" aria-hidden="true"><div id="progress"></div></div>
+      <div class="times num dim">
+        <span id="elapsed">00:00</span>
+        <span id="cue" class="cue"></span>
+        <span id="total">00:00</span>
+      </div>
+
+      <div class="controls">
+        <button id="link" class="primary">Take control</button>
+        <div class="group" id="transport" role="group" aria-label="Playback">
+          <button data-do="next">Next</button>
+          <button data-toggle="pause" data-ask="Pause the station? Listeners will hear silence.">Pause</button>
+          <button data-do="stop" data-ask="Stop playback? Listeners will hear silence.">Stop</button>
+          <button data-toggle="auto">Automation</button>
+        </div>
+        <div class="group" id="options" role="group" aria-label="Current item">
+          <button data-toggle="skip_intro">Skip intro</button>
+          <button data-toggle="loop_intro">Loop intro</button>
+          <button data-toggle="ignore_mix_end">Ignore mix out</button>
+          <button data-toggle="refrain">Hook</button>
+          <button data-toggle="repeat">Repeat</button>
+          <button data-toggle="block">Lock queue</button>
+        </div>
+      </div>
+      <p id="link-note" class="dim small"></p>
+      <dl class="coming">
+        <div><dt>Playlist</dt><dd id="playlist">–</dd></div>
+        <div><dt>Next playlist</dt><dd id="next-playlist">–</dd></div>
+        <div><dt>Next commercials</dt><dd id="next-ad">–</dd></div>
+        <div><dt>Next event</dt><dd id="next-event">–</dd></div>
+      </dl>
+    </section>
+
+    <div class="columns">
+      <section class="panel" aria-label="Queue">
+        <div class="tabs" role="tablist" data-tabs="left">
+          <button role="tab" data-tab="queue">Queue <span id="queue-count" class="num"></span></button>
+          <button role="tab" data-tab="played">Played</button>
+          <span class="grow"></span>
+          <button id="clear" class="quiet">Clear queue</button>
+        </div>
+        <div data-panel="queue"><p id="queue-note" class="note" hidden></p><ol id="queue" class="rows"></ol></div>
+        <div data-panel="played" hidden><ol id="played" class="rows"></ol></div>
+      </section>
+
+      <section class="panel" aria-label="Studio tools">
+        <div class="tabs" role="tablist" data-tabs="right">
+          <button role="tab" data-tab="library">Library</button>
+          <button role="tab" data-tab="mic">Sound and mic</button>
+          <button role="tab" data-tab="chat">Messages <span id="unread" class="tag red" hidden></span></button>
+        </div>
+
+        <div data-panel="library">
+          <div class="filters">
+            <select id="kind" aria-label="Songs or jingles"><option value="songs">Songs</option><option value="jingles">Jingles</option></select>
+            <input id="search" type="search" placeholder="Search title, artist, album" aria-label="Search the library">
+            <select id="group" aria-label="Style or group"></select>
+            <button id="reload" class="quiet">Reload</button>
+          </div>
+          <p id="lib-count" class="dim small"></p>
+          <ol id="library" class="rows"></ol>
+        </div>
+
+        <div data-panel="mic" hidden class="pad">
+          <h3>Listen to the station</h3>
+          <p class="dim small">Plays what is on air in this browser. Take control first.</p>
+          <div class="line">
+            <button id="listen">Listen</button>
+            <label class="slide">Volume <input id="volume" type="range" min="0" max="100"></label>
+          </div>
+
+          <h3>Microphone</h3>
+          <div class="line">
+            <button id="mic">Open microphone</button>
+            <select id="mic-device" aria-label="Microphone"></select>
+          </div>
+          <div class="vu" aria-hidden="true"><div id="vu"></div></div>
+          <p id="mic-note" class="small dim">The microphone is closed.</p>
+          <label class="slide">Mic level <input id="gain" type="range" min="-20" max="20"> <span id="gain-value" class="num"></span></label>
+          <label class="check"><input id="phones" type="checkbox"> I'm wearing headphones</label>
+          <label class="check"><input id="noise" type="checkbox"> Reduce background noise</label>
+          <button id="talk" class="talk" disabled aria-pressed="false">Talk on air</button>
+          <button id="talk-next" disabled>Stop talking and play next</button>
+          <p id="live-note" class="alert" role="alert" hidden></p>
+          <p id="latency" class="dim small num"></p>
+        </div>
+
+        <div data-panel="chat" hidden>
+          <ol id="chat" class="chat" aria-live="polite"></ol>
+          <form id="chat-form" class="filters">
+            <input id="chat-text" placeholder="Message to the studio" aria-label="Message" autocomplete="off" maxlength="500">
+            <button class="primary">Send</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog id="ask"><form method="dialog"><p id="ask-text"></p><div class="line"><button value="no" autofocus>Cancel</button><button value="yes" class="danger" id="ask-yes">Yes</button></div></form></dialog>
+  <p id="toast" role="status" hidden></p>
+  <script src="/studio.js"></script>
+</body>
+</html>

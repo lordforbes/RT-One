@@ -1,0 +1,23 @@
+[Unit]
+Description=RT One Web Studio (HTTPS)
+After=network.target rtone.service
+
+[Service]
+User=rtone
+Environment=STUDIO_PORT=8443
+EnvironmentFile=-/etc/rtone/studio.env
+ExecStart=/usr/bin/python3 -I /opt/rtone-studio/server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
