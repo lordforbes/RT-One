@@ -23,7 +23,8 @@ if [ -f /etc/rtone/studio.env ]; then port=$(sed -n 's/^STUDIO_PORT=//p' /etc/rt
 for _ in $(seq 20); do curl -ksf -o /dev/null "https://localhost:$port/" && break; sleep 0.5; done
 curl -ksf -o /dev/null "https://localhost:$port/" || { echo "It did not start: journalctl -u rtone-studio -n 50" >&2; exit 1; }
 echo "ok    web studio is running"
-if curl -ksf -m 5 "https://localhost:$port/api/ping" | grep -q 'RT One'; then
+ping=$(curl -ksf -m 5 "https://localhost:$port/api/ping" || true)
+if [[ $ping == *"RT One"* ]]; then
   echo "ok    connected to RT One"
 else
   echo "TODO  RT One's remote control server is off."
