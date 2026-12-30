@@ -13,7 +13,9 @@ StateDirectoryMode=0750
 Nice=5
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# Of the home folder, only RT One's voice folder: its copies are cleared after airing.
+ProtectHome=tmpfs
+BindPaths=-/home/rtone/.local/share/rt-one/VoiceTracks
 PrivateTmp=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 CapabilityBoundingSet=

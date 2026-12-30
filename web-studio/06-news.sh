@@ -27,6 +27,8 @@ done
 install -m 644 news/news.py /opt/rtone-news/news.py
 install -m 644 rtone-news.service /etc/systemd/system/
 install -d -m 750 -o rtone -g rtone /var/lib/rtone-news
+data=/home/rtone/.local/share/rt-one
+if [ -d "$data" ] && [ ! -d "$data/VoiceTracks" ]; then install -d -o rtone -g rtone "$data/VoiceTracks"; fi
 if [ ! -f /var/lib/rtone-news/settings.json ] && [ -n "${OLLAMA:-}" ]; then
   python3 -I -c 'import json, sys; json.dump({"ollama": sys.argv[1], "model": sys.argv[2]}, open("/var/lib/rtone-news/settings.json", "w"))' "$OLLAMA" "${MODEL:-}"
   chown rtone:rtone /var/lib/rtone-news/settings.json; chmod 600 /var/lib/rtone-news/settings.json

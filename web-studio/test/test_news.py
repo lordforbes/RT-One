@@ -82,6 +82,9 @@ try:
         try: N.check_public(bad); raise AssertionError(bad)
         except ValueError: pass
     print("ok    sources can't point into the local network")
+    for text, name, want in (("Pulp announce live album", "Pulp", True), ("Rock band Slow Pulp speeds up", "Pulp", False), ("How Pulp went global", "Pulp", True), ("Pulpit news", "Pulp", False), ("Björk returns", "Bjork", True), ("Fans of the Quays", "The Quays", True), ("Tour with Florence + The Machine", "Florence + The Machine", True)):
+        assert N.mentions(text, name) is want, (text, name)
+    print("ok    tells Pulp from Slow Pulp")
     assert api("write", dict(artist="The Quays"))[0] == 200; until("no model chosen: says so", lambda: items() and items()[0]["status"] == "failed" and "model" in items()[0]["problem"])
     assert api("models")[0] == 502 and "can't be reached" in api("models")[1]["error"]
     code, d = api("settings", dict(ollama=f"http://127.0.0.1:{FAKE}/", model="local:9b", seconds=999, gap=0, reuse_hours=1, junk=1, feeds=["https://feeds.bbci.co.uk/x"]))
@@ -111,8 +114,7 @@ try:
     assert os.stat(f"{tmp}/home/session.json").st_mode & 0o77 == 0; time.sleep(1); assert not any("News" in t for t in rt()["queue"]); print("ok    nothing airs before approval")
     it = next(i for i in items() if i["artist"] == "The Quays")
     assert api("item", dict(id=it["id"], action="approve", script=it["script"] + " Lovely."))[0] == 200
-    until("approved: voiced and queued after its song", lambda: rt()["queue"][0] == "News: The Quays"); path = rt()["paths"][0]; assert os.path.exists(path) and os.stat(path).st_mode & 0o004
-    secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True).stdout); assert 2.2 < secs < 2.8, secs
+    until("approved: voiced and queued after its song", lambda: rt()["queue"][0] == "News: The Quays"); path = rt()["paths"][0]; assert path == f"/voice/rtnews-{it['id']}.wav" and rt()["voice"][path] > 300000
     rt("next"); until("on air", lambda: next(i for i in items() if i["id"] == it["id"])["status"] == "airing"); rt("next"); until("aired", lambda: next(i for i in items() if i["id"] == it["id"])["status"] == "aired")
     until("next artist prepared", lambda: any(i["artist"] == "Nora Vale" for i in items()))
     n = len([i for i in items() if i["artist"] == "The Quays"]); time.sleep(1); assert len([i for i in items() if i["artist"] == "The Quays"]) == n; print("ok    not the same artist twice")

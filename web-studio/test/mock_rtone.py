@@ -22,7 +22,7 @@ DAYS = [True] * 7
 MARKS = dict(start=0.0, intro=12.0, refrain_in=0.0, refrain_out=0.0, outro=0.0, end=0.0, fade_in=0.0)
 SHEETS = {x["id"]: dict(x, category="Gold", language="English", rating=5, weight=5, bpm=0.0, path=f"D:\\Music\\{x['title']}.mp3", marks=dict(MARKS, end=x["duration"]), fade_out=0.0, liner="",
                         hours=[True] * 24, days=list(DAYS), months=[True] * 12, active_from="", expiration="", plays=0, last_play=0, added=0, comment="", hitlist=False, enabled=x["enabled"], points="Unknown") for x in SONGS}
-LISTS, LOCKS, RUNS = {}, {}, []
+LISTS, LOCKS, RUNS, VOICE = {}, {}, [], {}
 SEQS = [dict(id=50 + h, title="BREAK", comment="", content=[], days=DAYS, duration=116.0, enabled=True, start_date="", end_date="", forced=False, spots=3, time=h * 3600) for h in (9, 21)]
 EVENTS = [dict(id=70, name="Flash", action="Play the file flash.mp3", mode="Play immediately", comment="", date_from="", date_to="", days=DAYS, enabled=True, hourly=False, time=28800),
           dict(id=71, name="Jingle hour", action="Play a file", mode="Wait", comment="", date_from="", date_to="", days=[True] * 5 + [False] * 2, enabled=True, hourly=True, time=36000)]
@@ -234,9 +234,9 @@ async def handle(reader, writer):
         if path == "/api/live/web":
             return await ws(h, reader, writer)
         raw = await reader.readexactly(int(h.get("content-length") or 0))
-        body = json.loads(raw) if raw and "library/add" not in path else {}
+        body = json.loads(raw) if raw and "library/add" not in path and "voicetracks" not in path else {}
         code, kind, out = 200, "application/json", {}
-        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]], paths=[q.get("path") for q in S["queue"]], lists=list(LISTS.values()), songs=list(SHEETS.values()), locks=list(LOCKS), runs=RUNS)
+        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]], paths=[q.get("path") for q in S["queue"]], voice=VOICE, lists=list(LISTS.values()), songs=list(SHEETS.values()), locks=list(LOCKS), runs=RUNS)
         elif path == "/test/lock": LOCKS[body["id"]] = "Anna"
         elif path == "/test/next": advance()
         elif path == "/test/touch": keep(LISTS[body["id"]])
@@ -249,6 +249,9 @@ async def handle(reader, writer):
         elif path == "/api/status": out = dict(base_no=BASE["no"], encoders_active=1, encoders_total=2, encoders_bad=False, logger_active=True, alerts=[], locked=[])
         elif path.startswith("/api/playlists"): code, out = lists(method, path, body)
         elif path.startswith(("/api/songs/", "/api/library/")): code, out = songs(method, path, body, raw)
+        elif path.startswith("/api/voicetracks?name="):
+            VOICE[f"/voice/{path.split('=')[1]}"] = len(raw)
+            out = dict(ok=True, item=dict(uid=0, kind="VoiceTrack", title="x.wav", path=f"/voice/{path.split('=')[1]}", marks=dict(MARKS, end=2.4)))
         elif path == "/api/actions/run": RUNS.append(body["id"])
         elif path == "/api/session": out = dict(session="Session ok")
         elif path == "/api/air": out = air()
@@ -259,9 +262,10 @@ async def handle(reader, writer):
         elif path == "/api/queue/action":
             q = S["queue"]
             i = next((i for i, x in enumerate(q) if x["uid"] == body.get("uid")), None)
-            if S["flags"]["block"]: code, out = 409, dict(error="La playlist est verrouillée (« Bloc ») : rien n'a été changé")
+            if any(x["kind"] in ("File", "VoiceTrack") and x["path"] not in VOICE for x in body.get("items", [])): code, out = 403, dict(error="Ce fichier n'est pas connu de RT One")
+            elif S["flags"]["block"]: code, out = 409, dict(error="La playlist est verrouillée (« Bloc ») : rien n'a été changé")
             elif body["action"] == "insert":
-                at = min(int(body["at"]), len(q)); q[at:at] = [item(x["title"], "", x["marks"]["end"], "File") | dict(path=x["path"]) if x["kind"] == "File" else item(x["title"].split(" - ")[-1], x["title"].split(" - ")[0], 200, x["kind"]) for x in body["items"]]
+                at = min(int(body["at"]), len(q)); q[at:at] = [item(x["title"], "", x["marks"]["end"], x["kind"]) | dict(path=x["path"]) if x["kind"] == "VoiceTrack" else item(x["title"].split(" - ")[-1], x["title"].split(" - ")[0], 200, x["kind"]) for x in body["items"]]
             elif i is None: code, out = 409, dict(error="Cette ligne n'est plus dans la file")
             elif body["action"] == "move_top": q.insert(0, q.pop(i))
             elif body["action"] == "remove": q.pop(i)
