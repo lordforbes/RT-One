@@ -145,3 +145,14 @@ fieldset > .form { width: 100%; margin: 4px 0; } .pair input { flex: 1; } .pair 
 #sheet audio { position: sticky; top: -20px; z-index: 1; background: var(--panel); padding: 6px 0; }
 #sheet-form > .line:last-child { position: sticky; bottom: -20px; background: var(--panel); padding: 12px 0; margin-bottom: -12px; }
 .filters #day { flex: 0 0 170px; }
+
+/* News */
+.work.news { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.inset { margin: 0 12px 10px; }
+textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; resize: vertical; }
+.field { display: grid; gap: 4px; margin: 10px 0; font-size: 13px; color: var(--dim); } .field textarea { font-size: 15px; color: var(--text); }
+.item { border-top: 1px solid var(--line); padding: 12px 16px; } .item header { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-bottom: 8px; }
+.item .script { font-size: 17px; line-height: 1.5; field-sizing: content; } .item .script:read-only { border-color: transparent; padding-left: 0; padding-right: 0; background: none; resize: none; }
+.flag { color: var(--amber); margin-bottom: 6px; } .flag::before { content: "Check: "; font-weight: 600; }
+.item ul { margin: 6px 0 0; padding-left: 18px; } .item li { margin-bottom: 5px; overflow-wrap: anywhere; } .item a { color: inherit; } .item summary { cursor: pointer; color: var(--dim); }
+@media (max-width: 1100px) { .work.news { grid-template-columns: minmax(0, 1fr); } }

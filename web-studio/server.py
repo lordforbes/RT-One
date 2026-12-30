@@ -6,6 +6,7 @@ Standard library only. Settings come from the environment:
   STUDIO_BIND      address to listen on (0.0.0.0)
   STUDIO_CERT/KEY  certificate and key (/etc/rtone/web.crt, /etc/rtone/web.key)
   STUDIO_RTONE     RT One's remote control server (127.0.0.1:9420)
+  NEWS_PORT        the news assistant on this machine, if installed (8445)
 """
 import asyncio
 import json
@@ -35,6 +36,7 @@ CERT = os.environ.get("STUDIO_CERT", "/etc/rtone/web.crt")
 KEY = os.environ.get("STUDIO_KEY", "/etc/rtone/web.key")
 RT_HOST, _, _port = os.environ.get("STUDIO_RTONE", "127.0.0.1:9420").rpartition(":")
 RT_PORT = int(_port)
+NEWS_PORT = int(os.environ.get("NEWS_PORT", "8445"))
 
 # RT One signs its own certificate. On this machine's loopback there is nobody in between.
 UPSTREAM_TLS = ssl.create_default_context()
@@ -84,13 +86,17 @@ async def pump(src, dst):
         await dst.drain()
 
 
-async def proxy(first, headers, reader, writer):
-    """One request, one connection to RT One. WebSockets are passed through untouched."""
+async def proxy(first, headers, reader, writer, news=False):
+    """One request, one connection to RT One, or to the news assistant. WebSockets are passed through untouched."""
     socket_up = value(headers, "upgrade").lower() == "websocket"
     try:
-        up_reader, up_writer = await asyncio.wait_for(
-            asyncio.open_connection(RT_HOST, RT_PORT, ssl=UPSTREAM_TLS, server_hostname="localhost", limit=HEAD_LIMIT), 5)
+        link = asyncio.open_connection("127.0.0.1", NEWS_PORT, limit=HEAD_LIMIT) if news else asyncio.open_connection(
+            RT_HOST, RT_PORT, ssl=UPSTREAM_TLS, server_hostname="localhost", limit=HEAD_LIMIT)
+        up_reader, up_writer = await asyncio.wait_for(link, 5)
     except (OSError, asyncio.TimeoutError):
+        if news:
+            writer.write(problem(502, "The news assistant isn't running. Install it with 06-news.sh."))
+            return
         writer.write(problem(502, "RT One is not answering. Check that it is running and that its remote control server is on "
                                   "(Configuration > Remote control)."))
         return
@@ -107,7 +113,7 @@ async def proxy(first, headers, reader, writer):
             await asyncio.gather(receiving, return_exceptions=True)
             return
         while True:
-            raw = await asyncio.wait_for(up_reader.readuntil(b"\r\n\r\n"), 60)
+            raw = await asyncio.wait_for(up_reader.readuntil(b"\r\n\r\n"), 200 if news else 60)
             status, back = parse_head(raw[:-4])
             code = int(status.split(" ", 2)[1])
             if code >= 200:
@@ -147,8 +153,8 @@ async def serve(reader, writer, secure):
             if not host or not all(c.isalnum() or c in ".-:[]" for c in host):
                 raise ValueError("bad host")
             writer.write(response(301, extra={"Location": f"https://{host}{target}"}))
-        elif target.startswith("/api/"):
-            await proxy(first, headers, reader, writer)
+        elif target.startswith(("/api/", "/news/")):
+            await proxy(first, headers, reader, writer, news=target.startswith("/news/"))
         elif method not in ("GET", "HEAD"):
             writer.write(problem(405, "Not allowed"))
         else:

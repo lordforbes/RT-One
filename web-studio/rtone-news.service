@@ -1,0 +1,23 @@
+[Unit]
+Description=RT One news assistant
+After=network.target rtone.service
+
+[Service]
+User=rtone
+EnvironmentFile=-/etc/rtone/studio.env
+ExecStart=/usr/bin/python3 -I /opt/rtone-news/news.py
+Restart=always
+RestartSec=5
+StateDirectory=rtone-news
+StateDirectoryMode=0750
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

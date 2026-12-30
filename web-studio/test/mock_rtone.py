@@ -236,8 +236,9 @@ async def handle(reader, writer):
         raw = await reader.readexactly(int(h.get("content-length") or 0))
         body = json.loads(raw) if raw and "library/add" not in path else {}
         code, kind, out = 200, "application/json", {}
-        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]], lists=list(LISTS.values()), songs=list(SHEETS.values()), locks=list(LOCKS), runs=RUNS)
+        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]], paths=[q.get("path") for q in S["queue"]], lists=list(LISTS.values()), songs=list(SHEETS.values()), locks=list(LOCKS), runs=RUNS)
         elif path == "/test/lock": LOCKS[body["id"]] = "Anna"
+        elif path == "/test/next": advance()
         elif path == "/test/touch": keep(LISTS[body["id"]])
         elif path == "/test/live": S["live"] = body["on"]
         elif path == "/api/ping": out = dict(app="RT One")
@@ -260,7 +261,7 @@ async def handle(reader, writer):
             i = next((i for i, x in enumerate(q) if x["uid"] == body.get("uid")), None)
             if S["flags"]["block"]: code, out = 409, dict(error="La playlist est verrouillée (« Bloc ») : rien n'a été changé")
             elif body["action"] == "insert":
-                at = min(int(body["at"]), len(q)); q[at:at] = [item(x["title"].split(" - ")[-1], x["title"].split(" - ")[0], 200, x["kind"]) for x in body["items"]]
+                at = min(int(body["at"]), len(q)); q[at:at] = [item(x["title"], "", x["marks"]["end"], "File") | dict(path=x["path"]) if x["kind"] == "File" else item(x["title"].split(" - ")[-1], x["title"].split(" - ")[0], 200, x["kind"]) for x in body["items"]]
             elif i is None: code, out = 409, dict(error="Cette ligne n'est plus dans la file")
             elif body["action"] == "move_top": q.insert(0, q.pop(i))
             elif body["action"] == "remove": q.pop(i)

@@ -7,6 +7,7 @@ A browser interface for running RT One day to day, on a computer or a phone. It 
 - **Playlists:** create, edit, reorder and copy playlists and templates; days, dates, start time and options; random slots filled by RT One's rotation rules; a bin
 - **Songs:** search and sort, upload, edit details and cue points, delete, export as CSV
 - **Schedule:** the playlists, commercials and events due on any day
+- **News:** short links about the artists being played, written by a model on your own network (optional, see below)
 - **Messages:** chat with the studio
 
 What each person can do follows the permissions of their account in RT One. RT One's remote interface doesn't allow commercials, events, encoders, the cart wall, the mix editor or settings to be changed, so those stay in the RT One window.
@@ -27,6 +28,22 @@ In RT One, open **Configuration > Remote control**:
 
 Then open `https://<server address>:8443` and sign in as that user.
 
+## News assistant (optional)
+
+```
+sudo OLLAMA=http://192.168.1.20:11434 ./06-news.sh
+```
+
+It follows the queue, gathers notes about each artist from Wikipedia, news and social media, and has your own [Ollama](https://ollama.com) model write a link. Each link is checked against its sources, approved by a person if you want that, read by an AI voice on the server, and played after the song. Everything is set in the **News** screen: instructions, model, approval, voice, sources and how often.
+
+- Turn it on from an account that may edit news and go live. It then works as that account.
+- A warning appears when a link contains a name or number that isn't in its sources, touches a sensitive subject, copies a source, or rests only on social media. The checks help, but they don't replace listening: a model can still get facts wrong. Keep approval on until you trust it.
+- Social posts are used for mood only, and nobody is named. X, Facebook, Instagram, TikTok and Reddit don't allow this kind of access without an agreement.
+- Without a graphics card, expect a link to take from half a minute to several minutes. A model that Ollama has already loaded is used as it is, so other programs sharing it aren't disturbed.
+- With the voice switched off, approved links are scripts for a presenter to read.
+
+Voices: [Piper](https://github.com/OHF-Voice/piper1-gpl) `cori` (Hi-Fi TTS dataset, NVIDIA; voice of Cori Samuel, LibriVox) and `alba` (University of Edinburgh), both CC BY 4.0.
+
 ## How it works
 
 `server.py` (Python standard library only) serves the page and passes `/api/` to RT One's own remote control server on the same machine. RT One checks every sign-in and permission. The browser keeps a session, never the password.
@@ -39,7 +56,7 @@ Don't open the port to the internet: use a VPN such as WireGuard or Tailscale.
 
 ## Tests
 
-`python3 test/test_studio.py` runs every function in Chrome against `test/mock_rtone.py`, a stand-in for RT One. It needs `pip install playwright` and Chrome.
+`python3 test/test_studio.py` runs every function in Chrome against `test/mock_rtone.py`, a stand-in for RT One. `python3 test/test_news.py` does the same for the news assistant. They need `pip install playwright`, Chrome and ffmpeg.
 
 ## Licence
 

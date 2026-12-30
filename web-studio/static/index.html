@@ -30,6 +30,7 @@
         <button role="tab" data-tab="playlists">Playlists</button>
         <button role="tab" data-tab="songs">Songs</button>
         <button role="tab" data-tab="schedule">Schedule</button>
+        <button role="tab" data-tab="news">News <span id="news-count" class="tag amber" hidden></span></button>
       </nav>
       <span class="grow"></span>
       <span id="encoders" class="tag" hidden></span>
@@ -241,6 +242,59 @@
         <p class="dim small pad">Commercials and events are set up in the RT One window. RT One doesn't allow them to be edited remotely.</p>
       </section>
     </div>
+
+    <div data-panel="news" class="work news" hidden>
+      <section class="panel" aria-label="News items">
+        <div class="filters wrap">
+          <button id="nw-on" aria-pressed="false">Assistant off</button>
+          <span id="nw-state" class="dim small grow"></span>
+          <select id="nw-show" aria-label="Which items"><option value="open">To do and ready</option><option value="all">Everything</option></select>
+        </div>
+        <p id="nw-error" class="alert inset" role="alert" hidden></p>
+        <form id="nw-write" class="filters tight">
+          <input id="nw-about" placeholder="An artist or a topic" aria-label="Write about" maxlength="120">
+          <select id="nw-kind" aria-label="Kind"><option value="artist">Artist</option><option value="topic">Topic</option></select>
+          <button id="nw-go">Write now</button>
+        </form>
+        <div id="nw-items"></div>
+      </section>
+
+      <section class="panel" aria-label="News settings">
+        <form id="nw-settings" class="pad">
+          <h3>How it writes</h3>
+          <label class="field">Your instructions <textarea id="nw-prompt" rows="5" maxlength="4000"></textarea></label>
+          <div class="form">
+            <label>Ollama address <input id="nw-ollama" spellcheck="false"></label>
+            <label>Model <select id="nw-model"></select></label>
+            <label>Length, in seconds <input id="nw-seconds" type="number" min="5" max="90"></label>
+          </div>
+          <p id="nw-model-note" class="small dim"></p>
+
+          <h3>Approval</h3>
+          <label class="check"><input type="checkbox" id="nw-approval"> A person approves every item before it airs</label>
+          <label class="check"><input type="checkbox" id="nw-hold_flagged"> Always hold items with a warning, even with approval off</label>
+
+          <h3>Going to air</h3>
+          <label class="check"><input type="checkbox" id="nw-voice_on"> Read items with an AI voice and play them after the song</label>
+          <div class="form">
+            <label>Voice <select id="nw-voice"></select></label>
+            <label>Speaking speed <input id="nw-speed" type="number" min="0.7" max="1.4" step="0.05"></label>
+            <label>Minutes between items <input id="nw-gap" type="number" min="0" max="240"></label>
+            <label>Songs to prepare ahead <input id="nw-ahead" type="number" min="0" max="10"></label>
+            <label>Hours before the same artist again <input id="nw-reuse_hours" type="number" min="1" max="720"></label>
+          </div>
+
+          <h3>Where it looks</h3>
+          <label class="check"><input type="checkbox" id="nw-wikipedia"> Wikipedia</label>
+          <label class="check"><input type="checkbox" id="nw-web_news"> News search across the web (Google News, Bing News)</label>
+          <label class="check"><input type="checkbox" id="nw-social"> Social media (Bluesky, Mastodon), for mood only</label>
+          <label class="field">Site feeds (RSS), one per line <textarea id="nw-feeds" rows="4" spellcheck="false"></textarea></label>
+          <label class="field">Topics to cover between artists, one per line <textarea id="nw-topics" rows="3" placeholder="UK festivals"></textarea></label>
+          <div class="form"><label>Minutes between topics, 0 for never <input id="nw-topic_every" type="number" min="0" max="1440"></label></div>
+          <div class="line"><button class="primary" id="nw-save">Save settings</button></div>
+        </form>
+      </section>
+    </div>
   </div>
 
   <dialog id="random" class="roomy"><form method="dialog">
@@ -289,6 +343,7 @@
   <script src="/playlists.js"></script>
   <script src="/songs.js"></script>
   <script src="/schedule.js"></script>
+  <script src="/news.js"></script>
   <script src="/start.js"></script>
 </body>
 </html>
