@@ -1,6 +1,6 @@
 #!/bin/bash
 # Phase 3: check that everything is running. Changes nothing.
-set -uo pipefail
+set -u
 [ "$(id -u)" = 0 ] || { echo "Run this as root (sudo)." >&2; exit 1; }
 [ -f /etc/rtone/env ] || { echo "Run ./02-services.sh first." >&2; exit 1; }
 RTONE_PORT=6080
