@@ -1,0 +1,14 @@
+[Unit]
+Description=RT One browser access (HTTPS)
+After=rtone-display.service
+
+[Service]
+User=rtone
+Environment=RTONE_PORT=6080
+EnvironmentFile=/etc/rtone/env
+ExecStart=/usr/bin/websockify --web /usr/share/novnc --cert /etc/rtone/web.crt --key /etc/rtone/web.key --ssl-only ${RTONE_PORT} localhost:5901
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

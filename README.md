@@ -37,6 +37,8 @@ L'interface existe en français, anglais, espagnol, italien et japonais.
 
 Prévoyez 4 Go de mémoire, 8 Go de préférence. [ffmpeg](https://ffmpeg.org/download.html) est nécessaire pour le webcast et les enregistrements compressés. Le détail est dans le [mode d'emploi](https://www.radiotools.be/rtone/wiki/installation.html).
 
+**Sur un serveur** : pour faire tourner RT One sans écran ni carte son (serveur, machine virtuelle, conteneur Proxmox) et le piloter depuis un navigateur, suivez le [guide serveur Linux](deploy/linux-server/README.fr.md).
+
 ## Compiler
 
 Il faut une version récente de [Rust](https://rustup.rs/) et un compilateur C++ :
@@ -104,6 +106,8 @@ The interface is available in English, French, Spanish, Italian and Japanese.
 | Linux | Ubuntu 22.04, Debian 12 or later, 64-bit | Open the `.deb` package |
 
 You need 4 GB of memory, preferably 8 GB. [ffmpeg](https://ffmpeg.org/download.html) is required for streaming and compressed recordings. See the [user guide](https://www.radiotools.be/rtone/wiki/en/installation.html) for details.
+
+**On a server**: to run RT One without a screen or sound card (server, virtual machine, Proxmox container) and operate it from a browser, follow the [Linux server guide](deploy/linux-server/README.md).
 
 ### Building
 

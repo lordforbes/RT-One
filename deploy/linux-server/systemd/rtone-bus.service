@@ -1,0 +1,14 @@
+[Unit]
+Description=RT One session bus (file dialogs)
+After=rtone-display.service
+
+[Service]
+User=rtone
+EnvironmentFile=/etc/rtone/env
+ExecStartPre=/bin/rm -f /run/rtone/bus
+ExecStart=/usr/bin/dbus-daemon --session --nofork --nopidfile --address=unix:path=/run/rtone/bus
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

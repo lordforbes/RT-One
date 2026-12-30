@@ -1,0 +1,13 @@
+[Unit]
+Description=RT One virtual screen (VNC, this machine only)
+
+[Service]
+User=rtone
+Environment=RTONE_GEOMETRY=1600x900
+EnvironmentFile=/etc/rtone/env
+ExecStart=/usr/bin/Xtigervnc :1 -geometry ${RTONE_GEOMETRY} -depth 24 -localhost=1 -rfbport 5901 -nolisten tcp -SecurityTypes Plain -PlainUsers rtone -PAMService rtone-vnc -AlwaysShared -desktop RT-One
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
