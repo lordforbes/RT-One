@@ -1,0 +1,27 @@
+{
+  "name": "RT Link Mobile",
+  "short_name": "RT Link",
+  "description": "Compagnon web mobile pour RT One : suivi d'antenne, sélection de micro et envoi de chansons.",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#151618",
+  "theme_color": "#4b4bdd",
+  "categories": ["music", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#151618" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>RT Link Mobile</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Écran de connexion -->
+      <section id="login-view" class="login-view">
+        <div class="login-card">
+          <div class="brand-row">
+            <img src="./icons/icon-192.png" alt="RT Link" class="brand-logo" />
+            <div>
+              <h1>RT Link</h1>
+              <p class="muted">Émission à distance pour RT One</p>
+            </div>
+          </div>
+
+          <form id="login-form" autocomplete="on">
+            <label class="field hidden" id="server-field">
+              <span>Adresse du serveur RT One</span>
+              <input
+                id="server-url"
+                type="text"
+                inputmode="url"
+                autocapitalize="off"
+                autocorrect="off"
+                placeholder="192.168.1.10"
+              />
+            </label>
+
+            <label class="field">
+              <span>Nom d'utilisateur</span>
+              <input id="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" placeholder="Animateur" required />
+            </label>
+            <label class="field">
+              <span>Mot de passe</span>
+              <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+            </label>
+
+            <p id="login-error" class="error-box hidden" role="alert"></p>
+
+            <button id="login-btn" type="submit" class="btn btn-primary btn-block">
+              Se connecter
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Application connectée -->
+      <div id="main-view" class="main-view hidden">
+        <header class="topbar">
+          <div class="topbar-info">
+            <img id="conn-logo" src="./icons/icon-192.png" alt="" class="topbar-logo off" />
+            <div class="topbar-titles">
+              <strong>RT Link</strong>
+              <span id="account-label" class="muted small cut">—</span>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <span id="air-badge" class="badge badge-muted">AUTO</span>
+            <button id="logout-btn" type="button" class="icon-btn" title="Se déconnecter" aria-label="Se déconnecter">
+              <svg viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h9" /></svg>
+            </button>
+          </div>
+        </header>
+
+        <main class="content">
+          <p id="offline" class="error-box hidden" role="alert"></p>
+
+          <!-- Antenne -->
+          <section id="tab-air" class="tab-panel active">
+            <div class="card now-card">
+              <div class="now-header">
+                <span class="label-caps">À l'antenne</span>
+                <span id="playlist-pill" class="muted small cut"></span>
+              </div>
+              <div id="now-artist" class="now-artist">&nbsp;</div>
+              <div id="now-title" class="now-title">En attente…</div>
+              <div class="timer-grid">
+                <div class="timer-box"><span class="label-caps">Écoulé</span><strong id="time-elapsed" class="mono">00:00</strong></div>
+                <div class="timer-box timer-main"><span class="label-caps">Restant</span><strong id="time-remaining" class="mono">-00:00</strong></div>
+                <div class="timer-box"><span class="label-caps">Durée</span><strong id="time-total" class="mono">00:00</strong></div>
+              </div>
+              <div class="progress-track" aria-hidden="true"><div id="now-progress" class="progress-fill"></div></div>
+              <div class="cue-row"><span id="now-intro" class="pill hidden"></span><span id="now-outro" class="pill pill-outro hidden"></span></div>
+            </div>
+
+            <div class="section-header"><h2>File d'attente</h2><span id="queue-count" class="muted small">0</span></div>
+            <p id="block-note" class="note-box hidden">La playlist est verrouillée dans RT One (« Bloc ») : elle ne se modifie pas d'ici.</p>
+            <div id="queue-list" class="list-stack"></div>
+
+            <div class="section-header"><h2>À venir</h2></div>
+            <dl class="card info-list">
+              <div><dt>Playlist</dt><dd id="info-playlist">—</dd></div>
+              <div><dt>Publicité</dt><dd id="info-ad">—</dd></div>
+              <div><dt>Événement</dt><dd id="info-event">—</dd></div>
+            </dl>
+
+            <details class="fold">
+              <summary>Déjà passés</summary>
+              <div id="history-list" class="list-stack"></div>
+            </details>
+          </section>
+
+          <!-- Chansons et jingles -->
+          <section id="tab-songs" class="tab-panel">
+            <div class="segments" role="group" aria-label="Base">
+              <button type="button" class="active" data-kind="songs">Chansons</button>
+              <button type="button" data-kind="jingles">Jingles</button>
+            </div>
+            <div class="search-bar">
+              <input id="song-search" type="search" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher" />
+              <button id="refresh-btn" type="button" class="icon-btn big" title="Relire la base" aria-label="Relire la base">
+                <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6" /></svg>
+              </button>
+            </div>
+            <div class="filter-row">
+              <select id="song-style" aria-label="Filtrer"><option value="">Tous les styles</option></select>
+              <span id="song-count" class="muted small">0 chanson</span>
+            </div>
+            <div id="songs-list" class="list-stack songs-stack"></div>
+            <div id="send-bar" class="send-bar hidden">
+              <button id="clear-btn" type="button" class="link-btn" aria-label="Tout désélectionner">✕</button>
+              <span id="send-count" class="send-count">0 titre</span>
+              <div class="send-actions">
+                <button id="send-next-btn" type="button" class="btn btn-primary">À suivre</button>
+                <button id="send-end-btn" type="button" class="btn btn-neutral">En fin de file</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Direct -->
+          <section id="tab-direct" class="tab-panel">
+            <p id="no-live" class="note-box hidden">
+              Votre compte ne peut pas prendre l'antenne. Dans RT One : Configuration, Contrôle à distance, cochez « Prise d'antenne en direct » pour cet utilisateur.
+            </p>
+            <div id="direct-body">
+              <div class="card now-card live-now">
+                <div class="live-names">
+                  <div id="live-artist" class="now-artist cut">&nbsp;</div>
+                  <div id="live-title" class="live-title cut">En attente…</div>
+                </div>
+                <strong id="live-remaining" class="mono live-remaining">-00:00</strong>
+                <div class="progress-track" aria-hidden="true"><div id="live-progress" class="progress-fill"></div></div>
+                <div class="live-foot">
+                  <span class="cut muted small">À suivre : <span id="live-next">—</span></span>
+                  <span id="live-intro" class="pill hidden"></span><span id="live-outro" class="pill pill-outro hidden"></span>
+                </div>
+              </div>
+
+              <div id="insecure" class="note-box caution hidden">
+                <p id="insecure-text"></p>
+                <a id="secure-link" href="#"></a>
+              </div>
+
+              <div id="direct-card">
+                <div id="open-direct" class="card center">
+                  <p id="taken" class="note-box caution hidden"></p>
+                  <button id="open-direct-btn" type="button" class="btn btn-primary btn-block">Connecter le direct</button>
+                  <p class="muted small">Le micro reste fermé : vous passez à l'antenne seulement en touchant « Parler ».</p>
+                </div>
+
+                <div id="live-panel" class="hidden">
+                  <button id="talk-btn" type="button" class="talk-btn" aria-pressed="false" disabled>
+                    <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+                    <span id="talk-label">PARLER</span>
+                    <span id="talk-time" class="mono small"></span>
+                  </button>
+                  <p id="talk-warn" class="error-box hidden" role="alert">RT One ne confirme pas : votre voix ne passe peut-être pas à l'antenne.</p>
+                  <div class="vu-track tall"><div id="vu-live-mask" class="vu-mask"></div></div>
+
+                  <div class="live-actions">
+                    <button id="stop-next-btn" type="button" class="btn btn-stop">STOP PARLER + SUIVANT</button>
+                    <button id="next-btn" type="button" class="btn btn-neutral">Suivant</button>
+                    <button id="auto-btn" type="button" class="btn btn-neutral toggle">Automatique</button>
+                    <button id="pause-btn" type="button" class="btn btn-neutral toggle">Pause</button>
+                  </div>
+
+                  <div class="card slim">
+                    <label class="slide"><span>Retour casque</span><input id="back-volume" type="range" min="0" max="100" step="5" /><span id="back-volume-val" class="mono small"></span></label>
+                  </div>
+                  <div class="live-end">
+                    <span id="latency" class="muted small">—</span>
+                    <button id="close-direct-btn" type="button" class="link-btn">Déconnecter le direct</button>
+                  </div>
+                </div>
+                <p id="direct-error" class="error-box hidden" role="alert"></p>
+              </div>
+
+              <div id="mic-card">
+                <p id="mic-error" class="error-box hidden" role="alert"></p>
+                <div id="mic-settings">
+                  <div class="section-header"><h2>Micro</h2></div>
+                  <div class="card">
+                    <label class="field"><span>Entrée</span><select id="mic-select"><option value="">Micro par défaut</option></select></label>
+                    <div class="vu-wrap" aria-hidden="true">
+                      <div class="vu-track"><div id="vu-mask" class="vu-mask"></div></div>
+                      <span id="vu-db" class="mono small muted">-∞ dB</span>
+                    </div>
+                    <p id="mic-hint" class="muted small hidden">Parlez normalement…</p>
+                    <label class="slide"><span>Niveau</span><input id="mic-gain" type="range" min="-12" max="24" step="1" /><span id="mic-gain-val" class="mono small"></span></label>
+                    <div class="btn-row">
+                      <button id="mic-test-btn" type="button" class="btn btn-neutral">Tester le micro</button>
+                      <button id="mic-take-btn" type="button" class="btn btn-neutral">Essai de 5 s</button>
+                    </div>
+                    <div class="options">
+                      <label><input id="opt-headphones" type="checkbox" /><span>J'ai un casque ou des écouteurs<small>Sinon, le retour se coupe pendant que vous parlez.</small></span></label>
+                      <label><input id="opt-noise" type="checkbox" /><span>Réduire le bruit autour<small>Utile dehors ou dans une salle.</small></span></label>
+                      <label><input id="opt-agc" type="checkbox" /><span>Niveau automatique<small>Le téléphone règle le volume de la voix.</small></span></label>
+                      <label><input id="opt-lowcut" type="checkbox" /><span>Couper les graves<small>Retire les bruits de main et de vent.</small></span></label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Messages -->
+          <section id="tab-chat" class="tab-panel">
+            <div id="chat-list" class="chat-list"></div>
+            <form id="chat-form" class="chat-form">
+              <input id="chat-text" type="text" maxlength="1000" autocomplete="off" placeholder="Écrire au studio…" aria-label="Message" />
+              <button type="submit" class="btn btn-primary">Envoyer</button>
+            </form>
+          </section>
+        </main>
+
+        <!-- Parler sans quitter l'onglet Antenne -->
+        <div id="dock" class="dock hidden">
+          <p id="dock-note" class="error-box hidden" role="alert"></p>
+          <button id="dock-open" type="button" class="btn btn-primary btn-block">Connecter le direct</button>
+          <div id="dock-live" class="hidden">
+            <div class="vu-track" aria-hidden="true"><div id="vu-dock-mask" class="vu-mask"></div></div>
+            <div class="dock-row">
+              <button id="dock-talk" type="button" class="dock-btn dock-talk" aria-pressed="false" disabled>
+                <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+                <span id="dock-talk-label">PARLER</span>
+              </button>
+              <button id="dock-stop-next" type="button" class="dock-btn dock-stop" disabled>STOP PARLER<br />+ SUIVANT</button>
+              <button id="dock-next" type="button" class="dock-btn" disabled>SUIVANT</button>
+            </div>
+          </div>
+        </div>
+
+        <nav class="bottom-nav" aria-label="Navigation principale">
+          <button type="button" class="nav-btn active" data-tab="air">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" /><path d="M7.5 16.5a6.4 6.4 0 0 1 0-9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 19.4a10.5 10.5 0 0 1 0-14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8" /></svg>
+            <span>Antenne</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="songs">
+            <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg>
+            <span>Chansons</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="direct">
+            <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+            <span>Direct</span><i id="nav-live" class="nav-dot hidden"></i>
+          </button>
+          <button type="button" class="nav-btn" data-tab="chat">
+            <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg>
+            <span>Messages</span><i id="chat-badge" class="nav-count hidden">0</i>
+          </button>
+        </nav>
+      </div>
+
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

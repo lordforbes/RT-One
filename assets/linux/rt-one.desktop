@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RT One
+Comment=Suite d'automatisation radio
+Exec=rt-one
+Icon=rt-one
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=rt-one

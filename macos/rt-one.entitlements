@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Autorisations à donner en signant RT One pour Mac (version signée et notarisée) :
+  codesign -f -s "Developer ID Application: ..." -o runtime -timestamp -entitlements macos/rt-one.entitlements "RT One.app"
+-->
+<plist version="1.0">
+<dict>
+	<!-- Charger master_me et Stereo Tool, qui ne sont pas signés par nous. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+	<!-- Micro et cartes son en entrée. Info.plist doit aussi contenir NSMicrophoneUsageDescription. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+</dict>
+</plist>

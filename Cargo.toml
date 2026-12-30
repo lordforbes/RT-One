@@ -1,0 +1,113 @@
+[package]
+name = "rt-one"
+version = "1.0.0"
+edition = "2021"
+description = "RT One — Suite d'automatisation radio"
+authors = ["RT One"]
+license = "GPL-3.0-only"
+
+[[bin]]
+name = "rt-one"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.29.1"
+egui = "0.29.1"
+egui-winit = { version = "0.29.1", default-features = false }
+# CSV et étiquettes en Shift-JIS.
+encoding_rs = "0.8"
+# Accents des noms de fichiers (files.rs) ; déjà amené par ureq.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+rodio = { version = "0.20.1", features = ["symphonia-aac", "symphonia-isomp4"] }
+# Déjà utilisé par rodio, qui ne sait pas ouvrir les M4A : voir mp4.rs.
+symphonia = { version = "0.5.5", default-features = false, features = ["aac", "alac", "isomp4"] }
+hound = "3.5.1"
+chrono = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rfd = "0.15"
+suppaftp = { version = "13.1.0", features = ["rustls-ring"] }
+webpki-roots = "1"
+# Bases d'autres logiciels de radio (other_db.rs). SQLite est compilé avec RT One : rien à installer.
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+zip = { version = "2", default-features = false, features = ["deflate-flate2", "flate2"] }
+ureq = { version = "2", default-features = false, features = ["tls"] }
+# Réponses longues compressées pour RT Link (remote.rs) : la version que zip utilise déjà.
+flate2 = "1"
+midir = "0.11"
+rt-macros = { path = "macros" }
+lofty = "0.22"
+# Application web (web.rs) : HTTPS et WebSocket.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+sha1 = "0.10"
+base64 = "0.22"
+# Mots de passe chiffrés (secret.rs) : ring sert déjà à rustls, keyring ouvre le coffre du système.
+ring = "0.17"
+
+# Saisie du japonais : les touches de la conversion ne sortent plus du champ, et Linux reçoit le texte converti.
+# Chaque changement y est marqué « RT One ».
+[patch.crates-io]
+egui-winit = { path = "vendor/egui-winit" }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+vst3 = "0.3"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Sans bibliothèque à installer : ni libdbus, ni OpenSSL.
+keyring = { version = "3", default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["apple-native"] }
+vst3 = "0.3"
+winit = "0.30"
+core-foundation-sys = "0.8"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSNotification", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSGraphics", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
+
+[build-dependencies]
+cc = "1"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[package.metadata.deb]
+name = "rt-one"
+maintainer = "RT One <support@rt-one.local>"
+copyright = "2026, RT One"
+section = "sound"
+priority = "optional"
+extended-description = """\
+RT One est une suite d'automatisation radio complète (diffusion, playlists, \
+programmation publicitaire, enregistrement, voice tracks et contrôle à distance)."""
+depends = "libc6 (>= 2.28), libgcc-s1, libstdc++6 (>= 5.2), libasound2t64 | libasound2, libgl1, libx11-6, libxcursor1, libxi6, libxrandr2, libxkbcommon0"
+recommends = "libwayland-client0, xdg-desktop-portal, ffmpeg"
+assets = [
+    ["target/release/rt-one", "usr/bin/rt-one", "755"],
+    ["assets/linux/rt-one.desktop", "usr/share/applications/rt-one.desktop", "644"],
+    ["assets/linux/icons/48x48/rt-one.png", "usr/share/icons/hicolor/48x48/apps/rt-one.png", "644"],
+    ["assets/linux/icons/128x128/rt-one.png", "usr/share/icons/hicolor/128x128/apps/rt-one.png", "644"],
+    ["assets/linux/icons/256x256/rt-one.png", "usr/share/icons/hicolor/256x256/apps/rt-one.png", "644"],
+    ["assets/linux/icons/512x512/rt-one.png", "usr/share/icons/hicolor/512x512/apps/rt-one.png", "644"],
+]
