@@ -32,6 +32,7 @@ sudo ./03-verify.sh
 | `01-install.sh` | Installe RT One, ffmpeg, l'écran et le son virtuels, et crée le compte `rtone` |
 | `02-services.sh` | Crée et démarre les services. Peut être relancé sans risque |
 | `03-verify.sh` | Vérifie que tout fonctionne et affiche l'adresse à ouvrir |
+| `05-encoders.sh` | Facultatif : diffuse vers Icecast. Demande le mot de passe, le teste et vérifie que le son arrive |
 | `99-uninstall.sh` | Retire RT One et ses services, mais garde vos données |
 
 Ouvrez ensuite `https://<adresse du serveur>:6080/vnc.html` et connectez-vous avec le compte `rtone` et le mot de passe choisi. Le navigateur signale le certificat, car le serveur l'a créé lui-même.
@@ -53,7 +54,7 @@ RT One programme à l'heure du serveur. Réglez le fuseau avant de commencer : `
 
 ## Sortir le son
 
-La sortie virtuelle n'est reliée à aucun haut-parleur. Pour diffuser, ajoutez un encodeur (Icecast, Shoutcast ou AzuraCast) dans **Configuration › Encodeurs**. La page du navigateur ne transmet pas le son.
+La sortie virtuelle n'est reliée à aucun haut-parleur. Pour diffuser, lancez `sudo ./05-encoders.sh HOTE:PORT/MONTAGE` pour Icecast (plusieurs serveurs possibles), ou ajoutez un encodeur de tout type dans **Configuration › Encodeurs**. La page du navigateur ne transmet pas le son.
 
 Il n'y a qu'une sortie virtuelle : la pré-écoute s'entend donc à l'antenne. Pour la pré-écoute ou les voice tracks, utilisez RT Link depuis un autre ordinateur.
 

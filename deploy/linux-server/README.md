@@ -32,6 +32,7 @@ sudo ./03-verify.sh
 | `01-install.sh` | Installs RT One, ffmpeg, the virtual screen and sound, and creates the `rtone` account |
 | `02-services.sh` | Creates and starts the services. Safe to run again |
 | `03-verify.sh` | Checks that everything works and shows the address to open |
+| `05-encoders.sh` | Optional: streams to Icecast. Asks for the password, tests it, and checks the sound arrives |
 | `99-uninstall.sh` | Removes RT One and its services, but keeps your data |
 
 Then open `https://<server address>:6080/vnc.html` and sign in as `rtone`, with the password you chose. The browser warns about the certificate because the server made it itself.
@@ -55,7 +56,7 @@ RT One schedules by the server's clock. Set the time zone before you start: `tim
 
 ## Getting the sound out
 
-The virtual output is not connected to any speaker. To broadcast, add an encoder (Icecast, Shoutcast or AzuraCast) in **Configuration › Encoders**. You won't hear RT One through the browser page.
+The virtual output is not connected to any speaker. To broadcast, run `sudo ./05-encoders.sh HOST:PORT/MOUNT` for Icecast (several servers can be listed), or add any kind of encoder in **Configuration › Encoders**. You won't hear RT One through the browser page.
 
 There is only one virtual output, so cueing is heard on air. For cueing or voice tracking, use RT Link from another computer.
 
