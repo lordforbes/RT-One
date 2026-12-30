@@ -10,8 +10,12 @@ const MAX_ROWS = 200;
 
 const state = {
   auth: '', user: '', me: null, snap: null, at: 0, timers: [], base: { songs: [], jingles: [] },
-  chat: { last: 0, unread: 0, first: true }, drawn: {}, tabs: { left: 'queue', right: 'library' },
+  chat: { last: 0, unread: 0, first: true }, drawn: {}, tabs: { view: 'air', left: 'queue', right: 'library' }, cat: null, baseNo: null, status: null,
 };
+/** Called with the new catalogue each time RT One's library, playlists or schedule change. */
+const onCatalogue = [];
+/** Called when a screen is shown. */
+const onView = {};
 
 // ------------------------------------------------------------------ helpers
 
@@ -27,6 +31,7 @@ function el(tag, props = {}, ...children) {
 }
 const text = (id, t) => { if ($(id).textContent !== String(t)) $(id).textContent = t; };
 const show = (id, on) => { $(id).hidden = !on; };
+const total = (list) => list.reduce((a, b) => a + b, 0);
 const press = (node, on) => node.setAttribute('aria-pressed', Boolean(on));
 const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const stored = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
@@ -43,6 +48,13 @@ const ENGLISH = [
   [/n'est plus dans la file/, 'That item is no longer in the queue.'],
   [/publicités bloquée/, "RT One's settings don't allow commercials to be removed."],
   [/Fonction inconnue/, "This version of RT One doesn't know that command."],
+  [/Permission refusée/, "Your account isn't allowed to do that. Permissions are set in RT One, under Remote control."],
+  [/modifiée dans RT One entre-temps/, 'This playlist was changed in RT One in the meantime.'],
+  [/Playlist introuvable|playlist n'existe plus/, 'That playlist is no longer in RT One.'],
+  [/action n'existe plus/, 'That action set is no longer in RT One.'],
+  [/Format non accepté/, 'RT One accepts WAV, MP3, FLAC, OGG, M4A and AAC files.'],
+  [/[Ff]ichier.*(introuvable|pas connu)|introuvable.*fichier/, "RT One can't find that file on its server."],
+  [/^(Demande|Fiche|Modification) invalide/, 'RT One did not accept that change.'],
 ];
 const english = (msg) => ENGLISH.find(([re]) => re.test(msg))?.[1] || msg;
 
@@ -107,13 +119,16 @@ async function enter() {
   show('login', false);
   show('studio', true);
   state.timers.forEach(clearInterval);
-  state.timers = [setInterval(poll, 1000), setInterval(drawTimes, 200), setInterval(pollChat, 3000), setInterval(refreshMe, 15000)];
+  state.timers = [setInterval(poll, 1000), setInterval(drawTimes, 200), setInterval(pollChat, 3000), setInterval(refreshMe, 15000), setInterval(pollStatus, 3000)];
+  state.baseNo = null;
+  tab('view', state.tabs.view);
   tab('left', state.tabs.left);
   tab('right', state.tabs.right);
   drawLink();
   poll();
   pollChat();
-  loadLibrary();
+  await loadLibrary();
+  pollStatus();
 }
 
 $('login-form').addEventListener('submit', async (ev) => {
@@ -136,6 +151,7 @@ $('login-form').addEventListener('submit', async (ev) => {
 
 $('logout').addEventListener('click', async () => {
   if (link.talking && !(await ask('Your microphone is on air. Sign out anyway?', 'Sign out'))) return;
+  if (!(await leavePlaylist())) return;
   localStorage.removeItem(SESSION);
   state.auth = '';
   signedOut();
@@ -158,9 +174,11 @@ async function refreshMe() {
 function tab(side, name) {
   state.tabs[side] = name;
   for (const b of document.querySelectorAll(`[data-tabs=${side}] [data-tab]`)) {
+    b.tabIndex = b.dataset.tab === name ? 0 : -1;
     b.setAttribute('aria-selected', b.dataset.tab === name);
     document.querySelector(`[data-panel=${b.dataset.tab}]`).hidden = b.dataset.tab !== name;
   }
+  onView[name]?.();
   if (name === 'mic') listMics();
   if (name === 'chat') {
     state.chat.unread = 0;
@@ -175,7 +193,7 @@ for (const bar of document.querySelectorAll('[data-tabs]')) {
   });
   bar.addEventListener('keydown', (ev) => {
     if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
-    const all = [...bar.querySelectorAll('[data-tab]')];
+    const all = [...bar.querySelectorAll('[data-tab]:not([hidden])')];
     const i = all.indexOf(document.activeElement);
     if (i < 0) return;
     const to = all[(i + (ev.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length];
@@ -312,15 +330,62 @@ function removeRow(btn, uid) {
 
 // ------------------------------------------------------------------ library
 
+const KINDS = { scheduled: 'Scheduled', template: 'Template', archived: 'Archived', trashed: 'Bin' };
+const hms = (sec) => [sec / 3600, (sec % 3600) / 60, sec % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
+
+/** RT One's overall state, which also says when the catalogue has changed. */
+let checking = false;
+async function pollStatus() {
+  if (checking || document.hidden || !state.me) return;
+  checking = true;
+  try {
+    const s = await get('/api/status');
+    if (!state.me) return;
+    state.status = s;
+    text('encoders', `${s.encoders_active} of ${s.encoders_total} encoders`);
+    show('encoders', s.encoders_total > 0);
+    $('encoders').className = `tag ${s.encoders_bad ? 'red' : s.encoders_active ? 'green' : ''}`;
+    show('logger', s.logger_active);
+    text('alerts', (s.alerts || []).join('. '));
+    show('alerts', Boolean(s.alerts?.length));
+    // Its own first number is 0 while RT One prepares the catalogue.
+    if (s.base_no && s.base_no !== state.baseNo) {
+      const first = state.baseNo === null;
+      state.baseNo = s.base_no;
+      if (!first) await loadLibrary();
+    }
+  } catch { /* the on-air poll already shows that RT One is away */ } finally {
+    checking = false;
+  }
+}
+
+function drawActions() {
+  const sets = (state.cat?.act?.sets || []).map((x) => (Array.isArray(x) ? { id: x[0], name: x[1] } : x));
+  show('actions-tab', sets.length > 0);
+  if (!sets.length && state.tabs.right === 'actions') tab('right', 'library');
+  $('actions').replaceChildren(...sets.map((x) => el('button', { textContent: x.name, disabled: !state.me?.live, onclick: async () => {
+    try { await post('/api/actions/run', { id: x.id }); toast(`${x.name}: sent to RT One`); } catch (e) { toast(e.message, true); }
+  } })));
+}
+
+/** Sends a playback command over the live link. RT One's reply, if it refuses, arrives as a message. */
+function control(what, more = {}, done = '') {
+  if (!link.open) return toast('Take control on the On air screen first.', true);
+  worker.postMessage({ control: { what, on: true, ...more } });
+  if (done) toast(done);
+  setTimeout(poll, 400);
+}
+
 async function loadLibrary() {
   $('reload').disabled = true;
   try {
     const cat = await get('/api/catalog');
+    state.cat = cat;
     state.base.songs = (cat.songs || []).map((s) => ({
       audio: `${s.id}`, title: s.title, artist: [s.artist, s.year > 0 ? s.year : ''].filter(Boolean).join(', '), duration: s.duration, enabled: s.enabled !== false,
       groups: [s.genre, s.style, s.genre3].map((g) => (g || '').trim()).filter(Boolean),
       find: plain([s.artist, s.title, s.album, s.genre, s.style, s.genre3].join(' ')),
-      item: { kind: 'Song', song_id: s.id, title: s.artist ? `${s.artist} - ${s.title}` : s.title },
+      item: { kind: 'Song', song_id: s.id, title: s.artist ? `${s.artist} - ${s.title}` : s.title }, marks: s.marks,
     }));
     state.base.jingles = (cat.jingles || []).map((j) => ({
       audio: `j${j.id}`, title: j.title, artist: [j.family, j.group].filter(Boolean).join(', '), duration: j.duration, enabled: j.enabled !== false,
@@ -328,8 +393,17 @@ async function loadLibrary() {
       find: plain([j.title, j.family, j.group].join(' ')),
       item: { kind: 'Jingle', title: j.title, path: j.path, marks: j.marks, fade_out: j.fade_out, volume: j.volume, note: j.group, lufs: j.lufs, peak: j.peak },
     }));
+    state.base.lists = (cat.playlists || []).filter((p) => p.kind !== 'trashed').map((p) => ({
+      list: p.id, title: p.title || 'Untitled', artist: `${KINDS[p.kind] || p.kind}, ${p.item_count} items`, duration: p.duration, enabled: true, groups: [KINDS[p.kind] || p.kind], find: plain(p.title),
+    }));
+    state.base.breaks = (cat.sequences || []).map((q) => ({
+      title: `${hms(q.time)}  ${q.title}`, artist: `${q.spots} ${q.spots === 1 ? 'spot' : 'spots'}`, duration: q.duration, enabled: q.enabled, groups: [], find: plain(`${hms(q.time)} ${q.title} ${q.comment}`),
+      append: true, item: { kind: 'SequenceMarker', sequence_id: q.id, title: q.title },
+    }));
     drawGroups();
     drawLibrary();
+    drawActions();
+    for (const f of onCatalogue) f(cat);
   } catch (e) {
     text('lib-count', `The library could not be loaded. ${e.message}`);
   } finally {
@@ -341,7 +415,8 @@ function drawGroups() {
   const names = new Map();
   for (const g of state.base[$('kind').value].flatMap((s) => s.groups)) if (!names.has(plain(g))) names.set(plain(g), g);
   const all = [...names].sort((a, b) => a[1].localeCompare(b[1]));
-  $('group').replaceChildren(el('option', { value: '', textContent: $('kind').value === 'songs' ? 'All styles' : 'All groups' }), ...all.map(([k, n]) => el('option', { value: k, textContent: n })));
+  show('group', all.length > 1);
+  $('group').replaceChildren(el('option', { value: '', textContent: { songs: 'All styles', jingles: 'All groups', lists: 'All kinds', breaks: 'All' }[$('kind').value] }), ...all.map(([k, n]) => el('option', { value: k, textContent: n })));
 }
 
 function drawLibrary() {
@@ -349,19 +424,29 @@ function drawLibrary() {
   const group = $('group').value;
   const kind = $('kind').value;
   const list = state.base[kind].filter((s) => (!group || s.groups.some((g) => plain(g) === group)) && words.every((w) => s.find.includes(w)));
-  text('lib-count', `${list.length} ${list.length === 1 ? kind.slice(0, -1) : kind}${list.length > MAX_ROWS ? `, showing the first ${MAX_ROWS}. Search to narrow it down` : ''}`);
+  const noun = { songs: ['song', 'songs'], jingles: ['jingle', 'jingles'], lists: ['playlist', 'playlists'], breaks: ['commercial break', 'commercial breaks'] }[kind];
+  text('lib-count', `${list.length} ${noun[list.length === 1 ? 0 : 1]}${list.length > MAX_ROWS ? `, showing the first ${MAX_ROWS}. Search to narrow it down` : ''}`);
   const can = Boolean(state.me?.live);
   $('library').replaceChildren(...(list.length ? list.slice(0, MAX_ROWS).map((s) => {
     const row = el('li', {},
-      el('button', { textContent: preview.id === s.audio ? 'Stop' : 'Preview', 'data-audio': s.audio, 'aria-label': `Preview ${s.title}`, onclick: () => togglePreview(s.audio) }),
+      s.audio ? previewButton(s) : null,
       nameOf(s),
       el('span', { className: 'dim num', textContent: s.duration > 0 ? clock(s.duration) : '' }),
-      can ? el('span', { className: 'act' },
+      !can ? null : s.list ? el('span', { className: 'act' },
+        el('button', { textContent: 'Play next', onclick: () => control('load_top', { id: s.list }, `${s.title}: loaded to play next`) }),
+        el('button', { textContent: 'Add to end', onclick: () => control('load', { id: s.list }, `${s.title}: added to the end`) }),
+        el('button', { textContent: 'Replace queue', onclick: () => replaceQueue(s) })) : s.append ? el('span', { className: 'act' },
+        // Only the live link fills a break with its spots.
+        el('button', { textContent: 'Add to end', onclick: () => control('append', { items: [s.item] }, 'Commercials added to the end') })) : el('span', { className: 'act' },
         el('button', { textContent: 'Play next', onclick: () => queueDo({ action: 'insert', at: 0, items: [s.item] }, 'Added to play next') }),
-        el('button', { textContent: 'Add to end', onclick: () => queueDo({ action: 'insert', at: END, items: [s.item] }, 'Added to the end') })) : null);
+        el('button', { textContent: 'Add to end', onclick: () => queueDo({ action: 'insert', at: END, items: [s.item] }, 'Added to the end') })));
     if (!s.enabled) { row.classList.add('off'); row.title = 'Disabled in RT One'; }
     return row;
-  }) : [empty(state.base[kind].length ? 'Nothing matches. Try fewer words.' : `RT One has no ${kind} yet.`)]));
+  }) : [empty(state.base[kind].length ? 'Nothing matches. Try fewer words.' : `RT One has no ${noun[1]} yet.`)]));
+}
+const previewButton = (s) => el('button', { textContent: preview.id === s.audio ? 'Stop' : 'Preview', 'data-audio': s.audio, 'aria-label': `Preview ${s.title}`, onclick: () => togglePreview(s.audio) });
+async function replaceQueue(p) {
+  if (await ask(`Replace the whole queue with ${p.title}? The current item keeps playing.`, 'Replace')) control('replace', { id: p.list ?? p.id }, `${p.title}: queue replaced`);
 }
 
 let typing = 0;
@@ -757,18 +842,3 @@ $('chat-form').addEventListener('submit', async (ev) => {
     toast(e.message, true);
   }
 });
-
-// ------------------------------------------------------------------ start
-
-(async function start() {
-  const saved = stored(SESSION);
-  if (saved.user) $('user').value = saved.user;
-  if (!saved.auth?.startsWith('Session ')) return signedOut();
-  Object.assign(state, { auth: saved.auth, user: saved.user || '' });
-  try {
-    await enter();
-  } catch (e) {
-    signedOut(e.status === 401 ? 'Your session has ended. Sign in again.' : e.message);
-    if (e.offline) setTimeout(() => { if (!state.me && !$('pass').value) start(); }, 5000);
-  }
-})();

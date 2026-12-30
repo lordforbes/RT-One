@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for RT One's remote control server, for testing the web studio without a station.
 
+Formats were recorded from RT One 1.0.
 Follows the calls and frames used by RT One's own web/app.js and web/live-worker.js.
 Usage: mock_rtone.py CERT KEY [PORT]     Account: test / test
 """
@@ -10,11 +11,101 @@ from urllib.parse import unquote
 SONGS = [dict(id=i, title=t, artist=a, album="", genre=g, style="", genre3="", year=y, duration=d, enabled=i != 4)
          for i, (t, a, g, y, d) in enumerate([("Harbour Lights", "The Quays", "Pop", 2019, 201), ("Été sans fin", "Nora Vale", "Pop", 2021, 187),
                                               ("Signal Lost", "Relay", "Rock", 1998, 244), ("Old Reel", "Tape Club", "Funk", 1979, 312)], 1)]
-JINGLES = [dict(id=1, title="Top of hour", family="ID", group="Station", duration=8, enabled=True, path="/x.wav", marks={}, fade_out=0, volume=1, lufs=0, peak=0)]
+JINGLES = [dict(id=1, title="Top of hour", family="ID", group="Station", duration=8, enabled=True, path="/x.wav", marks=dict(start=0, end=8), fade_out=0, volume=1, lufs=0, peak=0)]
 S = dict(uid=100, queue=[], history=[], chat=[dict(id=1, **{"from": "Studio", "time": "09:00", "text": "Morning <b>all</b>"})], log=[],
          flags=dict(paused=False, automatic=True, block=False, skip_intro=False, loop_intro=False, ignore_mix_end=False, refrain=False, repeat=False),
          start=time.time(), current=None, talk=False, voice=0, note="", note_no=0, live=True)
 STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
+
+
+DAYS = [True] * 7
+MARKS = dict(start=0.0, intro=12.0, refrain_in=0.0, refrain_out=0.0, outro=0.0, end=0.0, fade_in=0.0)
+SHEETS = {x["id"]: dict(x, category="Gold", language="English", rating=5, weight=5, bpm=0.0, path=f"D:\\Music\\{x['title']}.mp3", marks=dict(MARKS, end=x["duration"]), fade_out=0.0, liner="",
+                        hours=[True] * 24, days=list(DAYS), months=[True] * 12, active_from="", expiration="", plays=0, last_play=0, added=0, comment="", hitlist=False, enabled=x["enabled"], points="Unknown") for x in SONGS}
+LISTS, LOCKS, RUNS = {}, {}, []
+SEQS = [dict(id=50 + h, title="BREAK", comment="", content=[], days=DAYS, duration=116.0, enabled=True, start_date="", end_date="", forced=False, spots=3, time=h * 3600) for h in (9, 21)]
+EVENTS = [dict(id=70, name="Flash", action="Play the file flash.mp3", mode="Play immediately", comment="", date_from="", date_to="", days=DAYS, enabled=True, hourly=False, time=28800),
+          dict(id=71, name="Jingle hour", action="Play a file", mode="Wait", comment="", date_from="", date_to="", days=[True] * 5 + [False] * 2, enabled=True, hourly=True, time=36000)]
+BASE = dict(no=1000)
+
+
+def full(it):
+    it = dict(dict(uid=0, kind="Song", title="", path="", song_id=None, marks=dict(MARKS), rule=None, sequence_id=None, template_id=None, drawn=False), **it)
+    if it["song_id"] in SHEETS:
+        x = SHEETS[it["song_id"]]
+        it.update(path=x["path"], title=f"{x['title']}.mp3 - {x['artist']} - {x['title']}", marks=x["marks"])
+    return it
+
+
+def playlist(p):
+    flags = dict.fromkeys(("nonstop", "stop_current", "no_cut", "append_previous", "shuffle", "cancel_if_missing", "hide_title", "ignore_distance"), False)
+    p = dict(dict(id=0, title="New List", comment="", kind="Scheduled", start_minute=0, start_second=0, start_date="", end_date="", scheduled=True, days=list(DAYS), items=[], template_items=[], rev=0, **flags), **p)
+    return dict(p, items=[full(i) for i in p["items"]])
+
+
+def keep(p):
+    p = playlist(p)
+    p["id"] = p["id"] or 1000 + len(LISTS)
+    p["rev"] += 1
+    LISTS[p["id"]] = json.loads(json.dumps(p))
+    for i in LISTS[p["id"]]["items"]:
+        if not i["uid"]:
+            S["uid"] += 1; i["uid"] = S["uid"]
+    BASE["no"] += 1
+    return p
+
+
+keep(dict(title="Breakfast", start_minute=360, items=[dict(song_id=1), dict(song_id=2), dict(song_id=3)]))
+keep(dict(title="Hour clock", kind="Template", items=[dict(kind="Comment", title="Top")]))
+
+
+def catalog():
+    size = lambda p: sum(i["marks"]["end"] - i["marks"]["start"] for i in p["items"])
+    return dict(songs=[dict(x) for x in SHEETS.values()], jingles=JINGLES, sequences=SEQS, events=EVENTS, ext_streams=[], categories=["Hits", "Gold"], genres=["Pop", "Rock", "Funk"], languages=["English", "French"],
+                act=dict(encoders=[], sets=[[5, "Start the news stream"]]),
+                playlists=[dict(id=p["id"], title=p["title"], kind=p["kind"].lower(), days=p["days"], start_minute=p["start_minute"], start_second=p["start_second"], start_date=p["start_date"], end_date=p["end_date"],
+                                item_count=len(p["items"]), duration=size(p), rev=p["rev"], locked_by=LOCKS.get(p["id"]), nonstop=False, updated_at="") for p in LISTS.values()])
+
+
+def lists(method, path, body):
+    """The /api/playlists calls."""
+    if path == "/api/playlists/generate":
+        for i in body["items"]:
+            if i.get("rule") is not None and i.get("kind", "Song") == "Song" and not i.get("song_id"):
+                fit = [x for x in SHEETS.values() if not i["rule"].get("styles") or x["genre"] in i["rule"]["styles"]]
+                if fit: i["song_id"] = fit[0]["id"]
+        return 200, playlist(body)
+    if path in ("/api/playlists/lock", "/api/playlists/unlock", "/api/playlists/delete"):
+        i = body.get("id")
+        if not body.get("user") or i not in LISTS: return 400, dict(error="Demande invalide")
+        if LOCKS.get(i, "test") != "test": return 409, dict(error="Déjà ouverte", locked_by=LOCKS[i])
+        LOCKS.pop(i, None)
+        if path.endswith("/lock"): LOCKS[i] = "test"
+        if path.endswith("delete"): LISTS.pop(i); BASE["no"] += 1
+        return 200, dict(ok=True, id=i, locked_by=LOCKS.get(i))
+    if method == "POST":
+        old = LISTS.get(body["id"])
+        if old and old["rev"] != body["rev"]: return 409, dict(current_rev=old["rev"], error="Cette playlist a été modifiée dans RT One entre-temps")
+        return 200, keep(body)
+    p = LISTS.get(int(path.split("/")[-1]))
+    return (200, p) if p else (404, dict(error="Playlist introuvable"))
+
+
+def songs(method, path, body, raw):
+    if path.startswith("/api/library/add"):
+        name = unquote(path.split("name=")[1])
+        if not name.endswith((".wav", ".mp3")): return 400, dict(error="Format non accepté : envoyez un fichier wav, mp3")
+        i = max(SHEETS) + 1
+        SHEETS[i] = dict(SHEETS[1], id=i, title=name.rsplit(".", 1)[0], artist="", album="", genre="Pop", category="Hits", path=f"/music/{name}", size=len(raw)); BASE["no"] += 1
+        return 200, SHEETS[i]
+    if path == "/api/library/csv": return 200, dict(count=len(SHEETS), text="\ufeffArtist;Title\r\n")
+    if path == "/api/library/delete":
+        for i in body["ids"]: SHEETS.pop(i, None)
+        BASE["no"] += 1
+        return 200, []
+    i = int(path.split("/")[-1])
+    if method == "POST": SHEETS[i] = body["sheet"]; BASE["no"] += 1
+    return 200, SHEETS[i]
 
 
 def item(title, artist, dur, kind="Song", intro=12):
@@ -123,6 +214,11 @@ async def ws(headers, reader, writer):
                 elif key == "stop": S["current"] = None; S["flags"]["automatic"] = False
                 elif S["flags"]["block"]: say("La playlist est verrouillée (« Bloc ») : rien n'a été changé")
                 elif key == "clear": S["queue"].clear()
+                elif key in ("load", "load_top", "replace"):
+                    if c["id"] not in LISTS: say("Cette playlist n'existe plus dans RT One"); continue
+                    new = [item(i["title"], "", 60, i["kind"]) for i in LISTS[c["id"]]["items"]]
+                    S["queue"] = new if key == "replace" else new + S["queue"] if key == "load_top" else S["queue"] + new
+                elif key == "append": S["queue"] += [item(i["title"], "", 0, i["kind"]) for i in c["items"]]
     except (asyncio.IncompleteReadError, OSError):
         pass
     finally:
@@ -137,16 +233,25 @@ async def handle(reader, writer):
         h = {k.lower(): v.strip() for k, v in (x.split(":", 1) for x in head[1:] if x)}
         if path == "/api/live/web":
             return await ws(h, reader, writer)
-        body = json.loads(await reader.readexactly(int(h["content-length"]))) if h.get("content-length") else {}
+        raw = await reader.readexactly(int(h.get("content-length") or 0))
+        body = json.loads(raw) if raw and "library/add" not in path else {}
         code, kind, out = 200, "application/json", {}
-        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]])
+        if path == "/test/state": out = {k: S[k] for k in ("log", "voice", "flags")} | dict(queue=[q["title"] for q in S["queue"]], lists=list(LISTS.values()), songs=list(SHEETS.values()), locks=list(LOCKS), runs=RUNS)
+        elif path == "/test/lock": LOCKS[body["id"]] = "Anna"
+        elif path == "/test/touch": keep(LISTS[body["id"]])
         elif path == "/test/live": S["live"] = body["on"]
         elif path == "/api/ping": out = dict(app="RT One")
         elif unquote(h.get("authorization", "")) not in ("Session ok", "User test:test"): code, out = 401, dict(error="Accès refusé")
-        elif path == "/api/me": out = dict(username="test", live=S["live"])
+        elif path == "/api/me":
+            may = dict.fromkeys(("add", "edit", "delete"), S["live"])
+            out = dict(username="test", live=S["live"], is_admin=False, playlists=may, songs=may, ads=may, news=may, only=[], reads=dict(playlists=True, songs=True, ads=True, news=True))
+        elif path == "/api/status": out = dict(base_no=BASE["no"], encoders_active=1, encoders_total=2, encoders_bad=False, logger_active=True, alerts=[], locked=[])
+        elif path.startswith("/api/playlists"): code, out = lists(method, path, body)
+        elif path.startswith(("/api/songs/", "/api/library/")): code, out = songs(method, path, body, raw)
+        elif path == "/api/actions/run": RUNS.append(body["id"])
         elif path == "/api/session": out = dict(session="Session ok")
         elif path == "/api/air": out = air()
-        elif path == "/api/catalog": out = dict(songs=SONGS, jingles=JINGLES)
+        elif path == "/api/catalog": out = catalog()
         elif path.startswith("/api/audio/"): kind, out = "audio/wav", beep()
         elif path.startswith("/api/chat") and method == "POST": S["chat"].append(dict(id=len(S["chat"]) + 1, **{"from": "test", "time": "09:01", "text": body["text"]}))
         elif path.startswith("/api/chat"): out = dict(last_id=len(S["chat"]), messages=[m for m in S["chat"] if m["id"] > int(path.split("=")[1])])

@@ -25,12 +25,23 @@
       <strong id="station">RT One</strong>
       <span id="mode" class="tag">–</span>
       <span id="live-who" class="tag red" hidden></span>
+      <nav class="tabs plain" role="tablist" data-tabs="view" aria-label="Screens">
+        <button role="tab" data-tab="air">On air</button>
+        <button role="tab" data-tab="playlists">Playlists</button>
+        <button role="tab" data-tab="songs">Songs</button>
+        <button role="tab" data-tab="schedule">Schedule</button>
+      </nav>
       <span class="grow"></span>
+      <span id="encoders" class="tag" hidden></span>
+      <span id="logger" class="tag" hidden>Logging</span>
       <span id="clock" class="num"></span>
       <span id="who" class="dim"></span>
       <button id="logout" class="quiet">Sign out</button>
     </header>
     <p id="offline" class="alert wide" role="alert" hidden></p>
+    <p id="alerts" class="note" hidden></p>
+
+    <div data-panel="air">
 
     <section class="deck" aria-label="On air">
       <div class="now">
@@ -91,19 +102,25 @@
       <section class="panel" aria-label="Studio tools">
         <div class="tabs" role="tablist" data-tabs="right">
           <button role="tab" data-tab="library">Library</button>
+          <button role="tab" data-tab="actions" id="actions-tab" hidden>Actions</button>
           <button role="tab" data-tab="mic">Sound and mic</button>
           <button role="tab" data-tab="chat">Messages <span id="unread" class="tag red" hidden></span></button>
         </div>
 
         <div data-panel="library">
           <div class="filters">
-            <select id="kind" aria-label="Songs or jingles"><option value="songs">Songs</option><option value="jingles">Jingles</option></select>
+            <select id="kind" aria-label="What to show"><option value="songs">Songs</option><option value="jingles">Jingles</option><option value="lists">Playlists</option><option value="breaks">Commercials</option></select>
             <input id="search" type="search" placeholder="Search title, artist, album" aria-label="Search the library">
             <select id="group" aria-label="Style or group"></select>
             <button id="reload" class="quiet">Reload</button>
           </div>
           <p id="lib-count" class="dim small"></p>
           <ol id="library" class="rows"></ol>
+        </div>
+
+        <div data-panel="actions" hidden class="pad">
+          <p class="dim small">Action sets made in RT One. They run straight after the current item.</p>
+          <div id="actions" class="group line"></div>
         </div>
 
         <div data-panel="mic" hidden class="pad">
@@ -139,10 +156,139 @@
         </div>
       </section>
     </div>
+    </div>
+
+    <div data-panel="playlists" class="work three" hidden>
+      <section class="panel" aria-label="All playlists">
+        <div class="filters">
+          <select id="pl-kind" aria-label="Kind of playlist"><option value="scheduled">Scheduled</option><option value="template">Templates</option><option value="archived">Archived</option><option value="trashed">Bin</option></select>
+          <button id="pl-new" class="primary">New</button>
+        </div>
+        <ol id="pl-list" class="rows tall"></ol>
+      </section>
+
+      <section class="panel" aria-label="Playlist editor">
+        <p id="pl-none" class="dim pad">Choose a playlist to open it, or make a new one.</p>
+        <div id="pl-edit" hidden>
+          <div class="filters wrap">
+            <input id="pl-title" aria-label="Playlist name" placeholder="Playlist name" maxlength="120">
+            <button id="pl-save" class="primary">Save</button>
+            <button id="pl-fill" title="Draws a song for each random slot, using RT One's rotation rules">Fill random slots</button>
+            <select id="pl-load" aria-label="Load on air"><option value="">Load on air</option><option value="load_top">Play next</option><option value="load">Add to the end</option><option value="replace">Replace the queue</option></select>
+            <select id="pl-more" aria-label="More"></select>
+          </div>
+          <p id="pl-note" class="note" hidden></p>
+          <details id="pl-options" class="options">
+            <summary id="pl-summary"></summary>
+            <div class="form">
+              <label>Starts at <input id="pl-start" type="time" step="1"></label>
+              <label>From date <input id="pl-from" type="date"></label>
+              <label>Until date <input id="pl-until" type="date"></label>
+              <label>Type <select id="pl-type"><option value="Scheduled">Scheduled</option><option value="Template">Template</option><option value="Archived">Archived</option></select></label>
+              <fieldset id="pl-days" class="days"><legend>Days</legend></fieldset>
+              <fieldset id="pl-flags"><legend>Options</legend></fieldset>
+              <label class="wide">Notes <input id="pl-comment" maxlength="300"></label>
+            </div>
+          </details>
+          <p id="pl-total" class="dim small pad-x"></p>
+          <ol id="pl-items" class="rows tall"></ol>
+        </div>
+      </section>
+
+      <section class="panel" id="picker" aria-label="Add to the playlist">
+        <div class="filters wrap">
+          <select id="pick-kind" aria-label="What to add"><option value="songs">Songs</option><option value="jingles">Jingles</option><option value="breaks">Commercials</option><option value="templates">Templates</option></select>
+          <input id="pick-search" type="search" placeholder="Search" aria-label="Search what to add">
+        </div>
+        <div class="filters wrap tight">
+          <button id="pick-random">Random song</button>
+          <button id="pick-jingle">Random jingle</button>
+          <button id="pick-note">Note</button>
+        </div>
+        <p id="pick-where" class="dim small pad-x"></p>
+        <ol id="pick-list" class="rows tall"></ol>
+      </section>
+    </div>
+
+    <div data-panel="songs" class="work" hidden>
+      <section class="panel" aria-label="Song library">
+        <div class="filters wrap">
+          <input id="so-search" type="search" placeholder="Search title, artist, album, style" aria-label="Search songs">
+          <select id="so-category" aria-label="Category"></select>
+          <select id="so-style" aria-label="Style"></select>
+          <button id="so-upload" class="primary">Upload songs</button>
+          <button id="so-export">Export as CSV</button>
+        </div>
+        <p id="so-count" class="dim small pad-x"></p>
+        <div class="scroll"><table id="so-table"><thead><tr></tr></thead><tbody></tbody></table></div>
+      </section>
+    </div>
+
+    <div data-panel="schedule" class="work" hidden>
+      <section class="panel" aria-label="Schedule for a day">
+        <div class="filters wrap">
+          <button id="day-back" aria-label="Previous day">Earlier</button>
+          <input id="day" type="date" aria-label="Day">
+          <button id="day-on" aria-label="Next day">Later</button>
+          <button id="day-today">Today</button>
+          <span class="grow"></span>
+          <label class="check"><input type="checkbox" id="see-lists" checked> Playlists</label>
+          <label class="check"><input type="checkbox" id="see-breaks" checked> Commercials</label>
+          <label class="check"><input type="checkbox" id="see-events" checked> Events</label>
+        </div>
+        <p id="day-name" class="dim small pad-x"></p>
+        <ol id="day-rows" class="rows tall"></ol>
+        <p class="dim small pad">Commercials and events are set up in the RT One window. RT One doesn't allow them to be edited remotely.</p>
+      </section>
+    </div>
   </div>
+
+  <dialog id="random" class="roomy"><form method="dialog">
+    <h3 id="random-head">Random song</h3>
+    <p class="dim small">RT One picks a song that fits, following its rotation rules.</p>
+    <fieldset id="random-song"><legend>Styles (none ticked means any)</legend><div id="random-styles" class="ticks"></div></fieldset>
+    <div class="form" id="random-more">
+      <label>Language <select id="random-language"></select></label>
+      <label>From year <input id="random-from" type="number" min="1900" max="2100" placeholder="Any"></label>
+      <label>To year <input id="random-to" type="number" min="1900" max="2100" placeholder="Any"></label>
+      <label>Lowest rating <input id="random-low" type="number" min="1" max="10"></label>
+      <label>Highest rating <input id="random-high" type="number" min="1" max="10"></label>
+      <label class="check"><input id="random-hits" type="checkbox"> Hits only</label>
+    </div>
+    <label id="random-group-row">Jingle group <select id="random-group"></select></label>
+    <div class="line"><button value="no" formnovalidate>Cancel</button><button value="yes" class="primary" id="random-ok">Add</button></div>
+  </form></dialog>
+
+  <dialog id="sheet" class="roomy"><form id="sheet-form" method="dialog">
+    <h3 id="sheet-head">Song details</h3>
+    <audio id="sheet-audio" controls preload="none"></audio>
+    <p id="sheet-audio-note" class="dim small"></p>
+    <div class="form" id="sheet-fields"></div>
+    <fieldset><legend>Cue points, in seconds. Play the song, then set a point from where it is.</legend><div class="form" id="sheet-cues"></div></fieldset>
+    <fieldset id="sheet-days" class="days"><legend>Days it may play</legend></fieldset>
+    <fieldset id="sheet-hours" class="days"><legend>Hours it may play</legend></fieldset>
+    <p id="sheet-error" class="alert" role="alert" hidden></p>
+    <div class="line"><button type="button" id="sheet-delete" class="danger">Delete song</button><span class="grow"></span><button value="no" formnovalidate>Cancel</button><button type="button" id="sheet-save" class="primary">Save</button></div>
+  </form></dialog>
+
+  <dialog id="upload" class="roomy"><form method="dialog">
+    <h3>Upload songs</h3>
+    <p class="dim small">WAV, MP3, FLAC, OGG, M4A or AAC. They are copied to the RT One server.</p>
+    <input id="up-files" type="file" multiple accept=".wav,.mp3,.flac,.ogg,.m4a,.aac" aria-label="Files">
+    <div class="form">
+      <label>Category <select id="up-category"></select></label>
+      <label>Style <select id="up-style"></select></label>
+    </div>
+    <ol id="up-list" class="rows"></ol>
+    <div class="line"><button value="no" id="up-close">Close</button><button type="button" id="up-go" class="primary">Upload</button></div>
+  </form></dialog>
 
   <dialog id="ask"><form method="dialog"><p id="ask-text"></p><div class="line"><button value="no" autofocus>Cancel</button><button value="yes" class="danger" id="ask-yes">Yes</button></div></form></dialog>
   <p id="toast" role="status" hidden></p>
   <script src="/studio.js"></script>
+  <script src="/playlists.js"></script>
+  <script src="/songs.js"></script>
+  <script src="/schedule.js"></script>
+  <script src="/start.js"></script>
 </body>
 </html>

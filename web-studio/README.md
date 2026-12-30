@@ -2,14 +2,14 @@
 
 A browser interface for running RT One day to day, on a computer or a phone. It works alongside the desktop window and changes nothing in RT One itself.
 
-- **On air:** current item, countdown, intro and outro, what comes next
-- **Playback:** next, pause, stop, automation, skip or loop intro, hook, repeat, lock queue
-- **Queue:** play next, remove, clear
-- **Library:** search songs and jingles, preview them privately, add them to the queue
+- **On air:** current item, countdown, playback controls, the queue, loading playlists and commercials, action sets, encoder status
 - **Sound:** listen to the station, and talk on air from a microphone
+- **Playlists:** create, edit, reorder and copy playlists and templates; days, dates, start time and options; random slots filled by RT One's rotation rules; a bin
+- **Songs:** search and sort, upload, edit details and cue points, delete, export as CSV
+- **Schedule:** the playlists, commercials and events due on any day
 - **Messages:** chat with the studio
 
-Playlists, scheduling, commercials and settings are still done in the RT One window.
+What each person can do follows the permissions of their account in RT One. RT One's remote interface doesn't allow commercials, events, encoders, the cart wall, the mix editor or settings to be changed, so those stay in the RT One window.
 
 ## Install
 
@@ -23,7 +23,7 @@ In RT One, open **Configuration > Remote control**:
 
 1. Click **Generate** to create the access token.
 2. Tick **Enable the remote control server** and keep port 9420.
-3. Add a user. To control the station rather than only watch it, the account needs the live broadcasting permission.
+3. Add a user and choose its permissions. Playlists and songs have their own. Controlling what is on air needs the live broadcasting permission.
 
 Then open `https://<server address>:8443` and sign in as that user.
 

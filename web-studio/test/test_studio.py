@@ -127,9 +127,75 @@ try:
         button("Clear queue").click(); page.click("#ask-yes"); until("clear queue", lambda: mocked()["queue"] == [])
         button("Stop", exact=True).click(); page.click("#ask-yes"); until("stop", lambda: "stop True" in mocked()["log"])
 
+        # Playlists
+        lists = lambda: {x["title"]: x for x in mocked()["lists"]}
+        names = lambda t: [i["title"].split(" - ")[-1] for i in lists()[t]["items"]]
+        see = lambda name: page.get_by_role("tab", name=name, exact=True).click()
+        page.locator("#kind").select_option("lists")
+        page.locator("#library li", has_text="Breakfast").get_by_role("button", name="Add to end").click()
+        until("load a playlist on air", lambda: len(mocked()["queue"]) == 3)
+        page.locator("#kind").select_option("breaks"); page.locator("#library").get_by_role("button", name="Add to end").first.click()
+        until("commercials on air", lambda: mocked()["queue"][-1] == "BREAK")
+        see("Actions"); button("Start the news stream").click(); until("run an action set", lambda: mocked()["runs"] == [5])
+        expect(page.locator("#encoders")).to_have_text("1 of 2 encoders")
+        see("Playlists"); page.locator("#pl-list").get_by_role("button", name="Breakfast").click()
+        rows = page.locator("#pl-items li"); expect(rows).to_have_count(3); until("open a playlist, reserved", lambda: len(mocked()["locks"]) == 1)
+        expect(rows.nth(1)).to_contain_text("06:03:21"); expect(page.locator("#pl-save")).to_be_disabled(); shot("playlists")
+        rows.nth(2).get_by_role("button", name="Move up").click()
+        rows.nth(0).drag_to(rows.nth(2)); expect(rows.nth(2)).to_contain_text("Harbour Lights")
+        rows.nth(0).click(); page.fill("#pick-search", "reel"); page.locator("#pick-list").get_by_role("button", name="Add").click()
+        page.click("#pick-random"); page.locator("#random-styles").get_by_text("Rock").click(); page.click("#random-ok")
+        page.locator("#pick-kind").select_option("breaks"); page.fill("#pick-search", "09:00"); page.locator("#pick-list").get_by_role("button", name="Add").click()
+        rows.nth(4).get_by_role("button", name="Remove").click(); expect(rows).to_have_count(5)
+        expect(rows.nth(2)).to_contain_text("Random: Rock")
+        page.click("#pl-summary"); page.fill("#pl-start", "07:30"); page.locator("#pl-days").get_by_text("Sun").click(); page.locator("#pl-flags").get_by_text("Loop").click()
+        see("On air"); see("Playlists"); expect(rows).to_have_count(5)
+        page.click("#pl-fill"); expect(rows.nth(2)).to_contain_text("Drawn from: Rock"); expect(rows.nth(2)).to_contain_text("Signal Lost")
+        page.click("#pl-save"); until("reorder, add, fill and save", lambda: names("Breakfast") == ["Signal Lost", "Old Reel", "Signal Lost", "BREAK", "Harbour Lights"])
+        b1 = lists()["Breakfast"]; assert (b1["start_minute"], b1["days"][6], b1["nonstop"], b1["rev"]) == (450, False, True, 2), b1
+        expect(page.locator("#pl-save")).to_have_text("Saved"); time.sleep(1.8); assert page.evaluate("pl.cur.items.every((i) => i.uid)"); shot("playlist-edited")
+        page.locator("#pl-load").select_option("replace"); page.click("#ask-yes"); until("replace the queue", lambda: len(mocked()["queue"]) == 5 and mocked()["queue"][3] == "BREAK")
+        mocked("/test/touch", dict(id=b1["id"])); page.fill("#pl-title", "Breakfast mine"); page.click("#pl-save"); page.click("#ask-yes")
+        until("changed in RT One meanwhile: both kept", lambda: {"Breakfast", "Breakfast mine (copy)"} <= set(lists()))
+        page.locator("#pl-more").select_option("bin"); page.click("#ask-yes"); until("bin", lambda: lists()["Breakfast mine (copy)"]["kind"] == "Trashed")
+        page.locator("#pl-more").select_option("delete"); page.click("#ask-yes"); until("delete for good", lambda: "Breakfast mine (copy)" not in lists())
+        page.click("#pl-new"); page.click("#pl-save"); expect(page.locator("#toast")).to_contain_text("name first")
+        page.fill("#pl-title", "Late"); page.locator("#pl-kind").select_option("scheduled"); page.locator("#pl-list").get_by_role("button", name="Breakfast").click()
+        page.click("#ask button[value=no]"); expect(page.locator("#pl-title")).to_have_value("Late"); page.click("#pl-save"); until("new playlist, not lost by accident", lambda: "Late" in lists())
+        mocked("/test/lock", dict(id=b1["id"])); page.locator("#pl-list").get_by_role("button", name="Breakfast").click()
+        expect(page.locator("#pl-note")).to_be_visible(); expect(page.locator("#pl-title")).to_be_disabled(); assert rows.get_by_role("button").count() == 0; print("ok    open by somebody else: view only")
+
+        # Songs
+        see("Songs"); expect(page.locator("#so-table tbody tr")).to_have_count(4); shot("songs")
+        page.locator("#so-table th button", has_text="Year").click(); expect(page.locator("#so-table tbody tr").first).to_contain_text("Old Reel")
+        page.fill("#so-search", "harbour"); expect(page.locator("#so-table tbody tr")).to_have_count(1); page.get_by_role("button", name="Details of Harbour Lights").click()
+        expect(page.locator("#sheet-audio")).to_be_visible(); page.get_by_label("Title", exact=True).fill("Harbor Lights"); page.locator("#sheet-fields select").nth(1).select_option("Rock")
+        page.get_by_label("Outro starts", exact=False).first.fill("999"); page.click("#sheet-save"); expect(page.locator("#sheet-error")).to_contain_text("outro")
+        page.evaluate("document.getElementById('sheet-audio').currentTime = 1.5"); page.get_by_role("button", name="Set outro starts here").click(); shot("song")
+        page.click("#sheet-save"); song = lambda: next(x for x in mocked()["songs"] if x["id"] == 1)
+        until("song details and cue points", lambda: (song()["title"], song()["genre"], song()["marks"]["outro"]) == ("Harbor Lights", "Rock", 1.5))
+        page.fill("#so-search", ""); page.click("#so-upload")
+        audio = b"RIFF" + os.urandom(3_000_000)
+        page.set_input_files("#up-files", [dict(name="Ana & Co - Été 100%.wav", mimeType="audio/wav", buffer=audio), dict(name="notes.txt", mimeType="text/plain", buffer=b"x"), dict(name="Old Reel.mp3", mimeType="audio/mpeg", buffer=b"x")])
+        page.locator("#up-category").select_option("Gold"); page.click("#up-go"); expect(page.locator("#up-list")).to_contain_text("accepts WAV"); expect(page.locator("#up-list")).to_contain_text("Skipped")
+        until("upload, named from the file", lambda: any((x["artist"], x["title"], x["category"], x.get("size")) == ("Ana & Co", "Été 100%", "Gold", len(audio)) for x in mocked()["songs"])); page.click("#up-close")
+        expect(page.locator("#so-table tbody tr")).to_have_count(5); page.fill("#so-search", "ete 100"); page.get_by_role("button", name="Details of Été 100%").click(); page.click("#sheet-delete"); page.click("#ask-yes")
+        until("delete a song", lambda: len(mocked()["songs"]) == 4)
+        with page.expect_download() as d: page.click("#so-export")
+        assert d.value.suggested_filename.endswith(".csv"); print("ok    export")
+
+        # Schedule
+        see("Schedule"); page.fill("#day", "2027-01-04"); expect(page.locator("#day-name")).to_contain_text("4 January 2027")
+        day = page.locator("#day-rows li"); expect(day).to_have_count(6); expect(day.nth(0)).to_contain_text("Every hour"); expect(day.nth(2)).to_contain_text("Breakfast"); shot("schedule")
+        page.click("#day-back"); expect(page.locator("#day-rows")).not_to_contain_text("Breakfast"); expect(page.locator("#day-rows")).not_to_contain_text("Jingle hour"); print("ok    schedule by day")
+        for v in ("Playlists", "Songs", "Schedule", "On air"):
+            page.set_viewport_size(dict(width=390, height=844)); see(v); assert page.evaluate("document.documentElement.scrollWidth") <= 390, v
+        print("ok    every screen fits a phone"); page.set_viewport_size(dict(width=1440, height=900))
+
         page.reload(); expect(page.locator("#station")).to_have_text("Test FM"); print("ok    still signed in after a reload")
         mocked("/test/live", dict(on=False)); page.reload()
         expect(button("Take control")).to_be_disabled(); assert page.locator("#library").get_by_role("button", name="Add to end").count() == 0
+        see("Songs"); assert not page.locator("#so-upload").is_visible(); see("Playlists"); expect(page.locator("#pl-new")).to_be_disabled(); see("On air")
         print("ok    a view-only account can't change anything"); mocked("/test/live", dict(on=True)); page.reload()
         button("Take control").click(); expect(button("Release control")).to_be_visible(); expect(button("Next", exact=True)).to_be_enabled()
         mock.terminate(); mock.wait()
@@ -138,7 +204,8 @@ try:
         expect(page.locator("#offline")).to_be_hidden(timeout=8000); expect(button("Next", exact=True)).to_be_enabled(timeout=15000)
         print("ok    RT One restarts: reconnects by itself")
         page.click("#logout"); expect(page.locator("#login")).to_be_visible(); assert "auth" not in page.evaluate("JSON.stringify(localStorage)")
-        assert not faults, faults
+        assert len([f for f in faults if "400" in f]) == 1, faults  # the refused text file
+        faults = [f for f in faults if "400" not in f]; assert not faults, faults
         b.close()
     print("\nAll passed")
 finally:
