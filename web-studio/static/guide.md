@@ -4,7 +4,7 @@ This is for the people who run the station day to day. Installing and updating a
 
 ## Getting started
 
-1. Open the studio's address in Chrome, Edge, Firefox or Safari. At the outside address, sign in to Cloudflare first. At the local address, the browser warns about the certificate the first time, because the server made it itself. Choose to continue.
+1. Open the studio's address in Chrome, Edge, Firefox or Safari. At the local address, the browser warns about the certificate the first time, because the server made it itself. Choose to continue.
 2. Sign in with your studio account. An administrator makes these in the RT One window, under **Configuration > Remote control**.
 3. You land on **On air**. You can look at everything straight away. To change what is playing, click **Take control**.
 
@@ -85,7 +85,7 @@ This shows the playlists, commercials and events due on any day. Playlists can b
 
 ## RT One window
 
-This is the complete program, for commercials, events, encoder settings, the cart wall, the mix editor and all settings. It asks for the server's own `rtone` password, not your studio password. Everybody who opens it shares one screen and one mouse pointer.
+This is the complete program, for commercials, events, encoder settings, the cart wall, the mix editor and all settings. It asks for the server's own `rtone` password, not your studio password. Everybody who opens it shares one screen and one mouse pointer. It is only available on the station's own network, not at the outside address.
 
 ## News
 
@@ -110,6 +110,6 @@ Chat with whoever else is using the studio or RT One's phone app.
 - **A newer version is ready:** save your work, then click **Reload**.
 - **Your Cloudflare sign-in has ended:** reload the page and sign in again. This only happens at the outside address.
 - **This file is too large to send from outside:** upload it from the station network.
-- **Too many wrong passwords:** wait a minute before trying again.
+- **Too many wrong passwords:** wait a minute before trying again. At the outside address it can be ten minutes.
 - **No sound from Listen or the microphone:** take control first, and check that the browser may use sound and the microphone on this page.
 - **A message in French:** RT One's own server writes in French. The studio translates the messages it knows. Send any others to your administrator.

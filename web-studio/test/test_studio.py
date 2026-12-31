@@ -19,6 +19,7 @@ URL = f"https://localhost:{PORT}"
 
 
 def raw(data, tls=True):
+    if b"Connection:" not in data: data = data.replace(b"\r\n\r\n", b"\r\nConnection: close\r\n\r\n", 1)
     s = socket.create_connection(("127.0.0.1", PORT), 5)
     if tls: s = loose.wrap_socket(s, server_hostname="localhost")
     s.sendall(data)
@@ -51,6 +52,23 @@ try:
     assert " 401 " in raw(b"GET /api/me HTTP/1.1\r\nHost: a\r\n\r\n")
     assert " 400 " in raw(b"nonsense\r\n\r\n")
     r = raw(b"GET /desk/vnc.html?path=ws HTTP/1.1\r\nHost: a\r\n\r\n"); assert "frame-ancestors 'self'" in r and "<p>desk" in r; assert "frame-ancestors 'none'" in raw(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
+    # Several requests on one connection, each answered exactly
+    k = ssl._create_unverified_context().wrap_socket(socket.create_connection(("127.0.0.1", PORT)), server_hostname="localhost"); f = k.makefile("rb")
+    def one(req):
+        k.sendall(req); head = b""
+        while not head.endswith(b"\r\n\r\n"): head += f.readline() or (_ for _ in ()).throw(AssertionError("closed early"))
+        n = next(int(x.split(b":")[1]) for x in head.split(b"\r\n") if x.lower().startswith(b"content-length")); return int(head.split()[1]), head, f.read(n)
+    A = b"Host: a\r\nAuthorization: User test:test\r\n"
+    for _ in range(3):
+        assert one(b"GET /version HTTP/1.1\r\n" + A + b"\r\n")[0] == 200; c, h, b = one(b"GET /api/ping HTTP/1.1\r\n" + A + b"\r\n"); assert c == 200 and b"keep-alive" in h, (c, h)
+        c, h, b = one(b"POST /api/playlists/lock HTTP/1.1\r\n" + A + b"Content-Type: application/json\r\nContent-Length: 47\r\n\r\n" + json.dumps(dict(user="test", id=0)).encode().ljust(47)); assert c == 400, (c, b)
+        assert one(b"GET /nothing HTTP/1.1\r\n" + A + b"\r\n")[0] == 404
+    k.close(); print("ok    connections are reused")
+    # Through Cloudflare: no RT One window, and wrong passwords are stopped per visitor
+    C = b"Host: a\r\nCf-Connecting-Ip: 203.0.113.9\r\nConnection: close\r\n"
+    assert " 404 " in raw(b"GET /desk/vnc.html HTTP/1.1\r\n" + C + b"\r\n").split("\r\n")[0]; assert '"desk": false' in raw(b"GET /version HTTP/1.1\r\n" + C + b"\r\n")
+    codes = [raw(b"GET /api/me HTTP/1.1\r\n" + C + b"Authorization: User x:y\r\n\r\n").split()[1] for _ in range(17)]; assert codes == ["401"] * 15 + ["429"] * 2, codes
+    assert raw(b"GET /api/me HTTP/1.1\r\nHost: a\r\nConnection: close\r\nAuthorization: User test:test\r\n\r\n").split()[1] == "200"; print("ok    outside visitors: no RT One window, wrong passwords stopped")
     print("ok    server: redirect, unknown paths, methods, proxy")
 
     with sync_playwright() as p:
@@ -59,7 +77,7 @@ try:
         page = ctx.new_page()
         faults = []
         page.on("pageerror", lambda e: faults.append(str(e)))
-        page.on("console", lambda m: faults.append(m.text) if m.type == "error" and "401" not in m.text and "TOO_MANY_RETRIES" not in m.text and "404" not in m.text and "409" not in m.text and "502" not in m.text else None)
+        page.on("console", lambda m: faults.append(m.text) if m.type == "error" and "401" not in m.text and "404" not in m.text and "409" not in m.text and "502" not in m.text else None)
         shot = lambda n: SHOTS and page.screenshot(path=f"{SHOTS}/{n}.png")
         button = lambda name, **k: page.get_by_role("button", name=name, **k)
         page.goto(URL)
@@ -200,6 +218,11 @@ try:
         with page.expect_download() as d: page.click("#so-export")
         assert d.value.suggested_filename.endswith(".csv"); print("ok    export")
 
+        # An untrusted certificate used to cost Chrome the stylesheet in about 1 load of 20
+        for _ in range(25):
+            other = b.new_context(ignore_https_errors=True).new_page(); lost = []; other.on("requestfailed", lambda r: lost.append(r.url)); other.goto(f"https://localhost:{PORT}/")
+            assert other.evaluate("getComputedStyle(document.body).marginTop") == "0px" and not lost, lost; other.context.close()
+        print("ok    25 fresh loads, all complete")
         # Cloudflare Access: an ended sign-in redirects every request
         page.route("**/api/air", lambda r: r.fulfill(status=302, headers={"Location": "https://team.cloudflareaccess.com/x"})); expect(page.locator("#offline")).to_contain_text("Cloudflare sign-in has ended"); page.unroute("**/api/air"); expect(page.locator("#offline")).to_be_hidden(); print("ok    says when the Cloudflare sign-in has ended")
 

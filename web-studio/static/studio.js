@@ -1,6 +1,6 @@
 'use strict';
 // RT One Web Studio. Talks to RT One's own web API through server.py, on the same address as this page.
-// The live link (sound and control) reuses RT One's live-worker.js and worklets.js, unchanged.
+// The live link (sound and control) reuses RT One's live-worker.js, with small additions, and worklets.js.
 
 const $ = (id) => document.getElementById(id);
 const SESSION = 'rtone_studio_session';

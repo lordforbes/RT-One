@@ -45,19 +45,22 @@ This adds eight action sets named "Studio: … on" and "… off" to RT One, whic
 
 This gives the studio an address such as `https://radio.example.com` with a normal certificate, without opening a port. The domain must use Cloudflare.
 
-1. In the Cloudflare dashboard, open **Zero Trust > Access controls > Applications**. Select **Create new application**, then **Self-hosted and private**, then **Add public hostname**, and enter the address.
-2. Create a policy with the action **Allow** that includes the email addresses of the people who may enter. Save the application.
-3. Run the script and open the link it shows:
+**With a tunnel you already have:** in the Cloudflare dashboard, open the tunnel and add a route of the type **Published application**. Cloudflare then makes the DNS record itself.
+
+- Service type **HTTPS**, address `10.0.0.5:8443` (this server, as the tunnel's machine sees it).
+- Switch on **No TLS Verify**, because the server made its own certificate. The type HTTP doesn't work.
+
+Anybody can then open the sign-in page, so use strong passwords in RT One. Two protections apply to visitors who come through Cloudflare: 15 wrong passwords in ten minutes block that visitor, and the RT One window is hidden, because it has only a short VNC password. `STUDIO_DESK_OUTSIDE=1` in `/etc/rtone/studio.env` shows it anyway. Do that only behind Cloudflare Access.
+
+**With a tunnel of its own and a Cloudflare sign-in in front (stricter):** under **Zero Trust > Access controls > Applications**, make a **Self-hosted and private** application for the address, with a policy that allows the right email addresses. Then run the script and open the link it shows:
 
 ```
 sudo ./08-tunnel.sh radio.example.com
 ```
 
-Visitors sign in to Cloudflare first, then to the studio. The script refuses to go live without that first sign-in, and `cloudflared` checks it again for every request. This matters because the RT One window is protected only by a short VNC password.
+It refuses to go live without that sign-in. To take it offline: `systemctl disable --now rtone-tunnel`.
 
-- To take it offline: `systemctl disable --now rtone-tunnel`.
-- Cloudflare's Free and Pro plans refuse uploads over 100 MB. The local address has no such limit.
-- The local address keeps working if the internet or Cloudflare is down.
+Cloudflare's Free and Pro plans refuse uploads over 100 MB. The local address has no such limit, and it keeps working if the internet is down.
 
 ## News assistant (optional)
 
