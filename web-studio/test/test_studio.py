@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the studio in a real browser against mock_rtone.py. Needs: pip install playwright, and Chrome."""
-import json, os, socket, ssl, subprocess, sys, tempfile, time, urllib.request
+import re, json, os, socket, ssl, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -59,7 +59,7 @@ try:
         page = ctx.new_page()
         faults = []
         page.on("pageerror", lambda e: faults.append(str(e)))
-        page.on("console", lambda m: faults.append(m.text) if m.type == "error" and "401" not in m.text and "404" not in m.text and "409" not in m.text and "502" not in m.text else None)
+        page.on("console", lambda m: faults.append(m.text) if m.type == "error" and "401" not in m.text and "TOO_MANY_RETRIES" not in m.text and "404" not in m.text and "409" not in m.text and "502" not in m.text else None)
         shot = lambda n: SHOTS and page.screenshot(path=f"{SHOTS}/{n}.png")
         button = lambda name, **k: page.get_by_role("button", name=name, **k)
         page.goto(URL)
@@ -154,7 +154,7 @@ try:
         button("Encoders on").click(); until("switch on", lambda: mocked()["runs"][-1] == 901); button("Encoders off").click(); expect(page.locator("#ask-text")).to_contain_text("cut off"); page.click("#ask-yes"); until("switch off, after asking", lambda: mocked()["runs"][-1] == 902)
         expect(page.locator("#facts")).to_contain_text("1 of 2 streaming")
         expect(page.locator("#encoders")).to_have_text("1 of 2 encoders")
-        see("Playlists"); page.locator("#pl-list").get_by_role("button", name="Breakfast").click()
+        see("Playlists"); page.locator("#pl-list").get_by_role("button", name=re.compile("^Breakfast(?! mine)")).click()
         rows = page.locator("#pl-items li"); expect(rows).to_have_count(3); until("open a playlist, reserved", lambda: len(mocked()["locks"]) == 1)
         expect(rows.nth(1)).to_contain_text("06:03:21"); expect(page.locator("#pl-save")).to_be_disabled(); shot("playlists")
         rows.nth(2).get_by_role("button", name="Move up").click()
@@ -176,9 +176,9 @@ try:
         page.locator("#pl-more").select_option("bin"); page.click("#ask-yes"); until("bin", lambda: lists()["Breakfast mine (copy)"]["kind"] == "Trashed")
         page.locator("#pl-more").select_option("delete"); page.click("#ask-yes"); until("delete for good", lambda: "Breakfast mine (copy)" not in lists())
         page.click("#pl-new"); page.click("#pl-save"); expect(page.locator("#toast")).to_contain_text("name first")
-        page.fill("#pl-title", "Late"); page.locator("#pl-kind").select_option("scheduled"); page.locator("#pl-list").get_by_role("button", name="Breakfast").click()
+        page.fill("#pl-title", "Late"); page.locator("#pl-kind").select_option("scheduled"); page.locator("#pl-list").get_by_role("button", name=re.compile("^Breakfast(?! mine)")).click()
         page.click("#ask button[value=no]"); expect(page.locator("#pl-title")).to_have_value("Late"); page.click("#pl-save"); until("new playlist, not lost by accident", lambda: "Late" in lists())
-        mocked("/test/lock", dict(id=b1["id"])); page.locator("#pl-list").get_by_role("button", name="Breakfast").click()
+        mocked("/test/lock", dict(id=b1["id"])); page.locator("#pl-list").get_by_role("button", name=re.compile("^Breakfast(?! mine)")).click()
         expect(page.locator("#pl-note")).to_be_visible(); expect(page.locator("#pl-title")).to_be_disabled(); assert rows.get_by_role("button").count() == 0; print("ok    open by somebody else: view only")
 
         # Songs
@@ -199,6 +199,9 @@ try:
         until("delete a song", lambda: len(mocked()["songs"]) == 4)
         with page.expect_download() as d: page.click("#so-export")
         assert d.value.suggested_filename.endswith(".csv"); print("ok    export")
+
+        # Cloudflare Access: an ended sign-in redirects every request
+        page.route("**/api/air", lambda r: r.fulfill(status=302, headers={"Location": "https://team.cloudflareaccess.com/x"})); expect(page.locator("#offline")).to_contain_text("Cloudflare sign-in has ended"); page.unroute("**/api/air"); expect(page.locator("#offline")).to_be_hidden(); print("ok    says when the Cloudflare sign-in has ended")
 
         # Help and colours
         see("Help"); expect(page.locator("#guide h1")).to_have_text("User guide"); page.locator("#guide-index").get_by_role("button", name="Playlists", exact=True).click(); expect(page.locator("#guide h2", has_text="Playlists")).to_be_in_viewport(); assert "**" not in page.locator("#guide").inner_text(); shot("help"); print("ok    user guide")

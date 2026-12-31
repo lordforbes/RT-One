@@ -41,6 +41,24 @@ sudo ./07-actions.sh
 
 This adds eight action sets named "Studio: … on" and "… off" to RT One, which the web studio shows as switches. RT One restarts, so the output stops for a few seconds. The previous settings are kept beside the originals, ending in `.before-actions`.
 
+## From anywhere, through Cloudflare (optional)
+
+This gives the studio an address such as `https://radio.example.com` with a normal certificate, without opening a port. The domain must use Cloudflare.
+
+1. In the Cloudflare dashboard, open **Zero Trust > Access controls > Applications**. Select **Create new application**, then **Self-hosted and private**, then **Add public hostname**, and enter the address.
+2. Create a policy with the action **Allow** that includes the email addresses of the people who may enter. Save the application.
+3. Run the script and open the link it shows:
+
+```
+sudo ./08-tunnel.sh radio.example.com
+```
+
+Visitors sign in to Cloudflare first, then to the studio. The script refuses to go live without that first sign-in, and `cloudflared` checks it again for every request. This matters because the RT One window is protected only by a short VNC password.
+
+- To take it offline: `systemctl disable --now rtone-tunnel`.
+- Cloudflare's Free and Pro plans refuse uploads over 100 MB. The local address has no such limit.
+- The local address keeps working if the internet or Cloudflare is down.
+
 ## News assistant (optional)
 
 ```
@@ -67,7 +85,7 @@ The sound link reuses `live-worker.js` and `worklets.js` from RT One's `web` fol
 
 Optional settings go in `/etc/rtone/studio.env`, for example `STUDIO_PORT=9443` or `STUDIO_RTONE=127.0.0.1:9420`. Restart with `systemctl restart rtone-studio`.
 
-Don't open the port to the internet: use a VPN such as WireGuard or Tailscale.
+Don't open the port to the internet: use a VPN such as WireGuard or Tailscale, or the Cloudflare Tunnel above.
 
 ## Tests
 

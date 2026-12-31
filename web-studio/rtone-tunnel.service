@@ -1,0 +1,22 @@
+[Unit]
+Description=RT One Web Studio through Cloudflare Tunnel
+After=network.target rtone-studio.service
+
+[Service]
+DynamicUser=yes
+LoadCredential=tunnel.json:/etc/rtone/tunnel.json
+LoadCredential=studio.crt:/etc/rtone/web.crt
+LoadCredential=config.yml:/etc/rtone/tunnel.yml
+ExecStart=/usr/bin/cloudflared --no-autoupdate --config %d/config.yml --metrics 127.0.0.1:20241 tunnel run
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

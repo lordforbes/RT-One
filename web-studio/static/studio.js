@@ -62,13 +62,15 @@ function ask(question, yes) {
 async function call(path, options = {}) {
   let res;
   try {
-    res = await fetch(path, { ...options, headers: { Authorization: state.auth, ...options.headers } });
+    res = await fetch(path, { redirect: 'manual', ...options, headers: { Authorization: state.auth, ...options.headers } });
   } catch {
     throw Object.assign(new Error("Can't reach the studio server. Check your network."), { offline: true });
   }
+  // Behind Cloudflare Access, an ended sign-in answers with a redirect to its own page. RT One never redirects.
+  if (res.type === 'opaqueredirect') throw Object.assign(new Error('Your Cloudflare sign-in has ended. Reload the page to sign in again.'), { offline: true });
   if (res.ok) return res;
   const data = await res.json().catch(() => null);
-  const msg = res.status === 401 ? 'The name or password was not accepted.' : data?.error || `RT One answered with error ${res.status}.`;
+  const msg = res.status === 413 && !data ? 'This file is too large to send from outside. The limit there is 100 MB: use the station network, or a smaller file.' : res.status === 401 ? 'The name or password was not accepted.' : data?.error || `RT One answered with error ${res.status}.`;
   throw Object.assign(new Error(english(msg)), { status: res.status, offline: res.status === 502 });
 }
 const get = (path) => call(path).then((r) => r.json());
