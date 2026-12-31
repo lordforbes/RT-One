@@ -232,7 +232,7 @@ try:
         expect(page.locator("#offline")).to_be_hidden(timeout=8000); expect(button("Next", exact=True)).to_be_enabled(timeout=15000)
         print("ok    RT One restarts: reconnects by itself")
         page.click("#logout"); expect(page.locator("#login")).to_be_visible(); assert "auth" not in page.evaluate("JSON.stringify(localStorage)")
-        assert len([f for f in faults if "400" in f]) == 1, faults  # the refused text file
+        assert 1 <= len([f for f in faults if "400" in f]) <= 2, faults  # the refused text file, and at times a hold renewed just as its playlist is deleted
         faults = [f for f in faults if "400" not in f]; assert not faults, faults
         b.close()
     print("\nAll passed")
